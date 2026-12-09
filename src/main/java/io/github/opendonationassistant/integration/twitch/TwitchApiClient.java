@@ -60,6 +60,42 @@ public interface TwitchApiClient {
     @QueryValue("login") String login
   );
 
+  @Retryable(attempts = "1")
+  @Get("/helix/subscriptions")
+  public CompletableFuture<DataWrapper<List<Subscriber>>> getSubscriber(
+    @Header("Client-Id") String clientId,
+    @Header("Authorization") String auth,
+    @QueryValue("broadcaster_id") String broadcasterId,
+    @QueryValue("user_id") String userId
+  );
+
+  @Retryable(attempts = "1")
+  @Get("/helix/moderation/moderators")
+  public CompletableFuture<DataWrapper<List<RoleMember>>> getModerator(
+    @Header("Client-Id") String clientId,
+    @Header("Authorization") String auth,
+    @QueryValue("broadcaster_id") String broadcasterId,
+    @QueryValue("user_id") String userId
+  );
+
+  @Retryable(attempts = "1")
+  @Get("/helix/channels/vips")
+  public CompletableFuture<DataWrapper<List<RoleMember>>> getVip(
+    @Header("Client-Id") String clientId,
+    @Header("Authorization") String auth,
+    @QueryValue("broadcaster_id") String broadcasterId,
+    @QueryValue("user_id") String userId
+  );
+
+  @Retryable(attempts = "1")
+  @Get("/helix/channels/followers")
+  public CompletableFuture<FollowersResponse> getFollowers(
+    @Header("Client-Id") String clientId,
+    @Header("Authorization") String auth,
+    @QueryValue("broadcaster_id") String broadcasterId,
+    @QueryValue("first") Integer first
+  );
+
   @Retryable
   @Post("/helix/chat/messages")
   CompletableFuture<DataWrapper<List<SendChatMessageResponse>>> sendChatMessage(
@@ -186,6 +222,32 @@ public interface TwitchApiClient {
   @Serdeable
   public static record Stream(
     @JsonProperty("thumbnail_url") String thumbnailUrl
+  ) {}
+
+  @Serdeable
+  public static record Subscriber(
+    @JsonProperty("user_id") String userId,
+    @JsonProperty("user_login") String userLogin
+  ) {}
+
+  @Serdeable
+  public static record RoleMember(
+    @JsonProperty("user_id") String userId,
+    @JsonProperty("user_login") String userLogin
+  ) {}
+
+  @Serdeable
+  public static record FollowersResponse(
+    @Nullable Integer total,
+    @Nullable List<Follower> data
+  ) {}
+
+  @Serdeable
+  public static record Follower(
+    @JsonProperty("user_id") String userId,
+    @JsonProperty("user_login") String userLogin,
+    @JsonProperty("user_name") String userName,
+    @JsonProperty("followed_at") String followedAt
   ) {}
 
   @Serdeable

@@ -22,7 +22,7 @@ oda-twitch-service/
 │       └── webhook/              # EventSub webhook controller + handlers
 ├── src/main/resources/
 │   ├── application*.yml          # 3 env profiles (standalone forced)
-│   └── db/migration/V1..V6       # Flyway, twitch schema
+│   └── db/migration/V1..V8       # Flyway, twitch schema
 ├── src/test/java/                # 2 unit tests (metrics, webhook)
 ├── pom.xml                       # Micronaut BOM, ErrorProne+NullAway gates
 ├── aot-{jar,native-image}.properties
@@ -86,6 +86,24 @@ oda-twitch-service/
 - Rabbit listeners each run on dedicated single-thread executors (`command-listener`, `config-listener`).
 - Redemption processing is fully asynchronous: account/reward queries and the `media.add` Rabbit RPC return `CompletableFuture`s; the redemption is refunded before the failure chat is dispatched, and the chat is not joined into the request path.
 
+### Media reward access rule
+
+The media widget's `music-twitch-request-allow` property holds the rule that decides who may
+activate the music reward; `ConfigListener` writes it into the `allow_rule` jsonb column of
+`twitch.reward` (migration `V7`) on the row resolved by recipient + reward type, so redemptions read
+the same row. An absent or unparsable property means `mode: all` rather than "no rule":
+`RewardAccessRuleData.from` returns that default, and migration `V8` gives the column the same JSON
+as its default, backfills rows that were NULL and makes it `NOT NULL`, so
+`TwitchRewardData.allowRule` is never null. `mode` is `all` (allow everyone) or `selected`:
+`selected` denies a viewer listed in `excludedUsers` before any role lookup, then allows a viewer
+who holds one role of `roles` or whose nickname is in `users`; empty `roles` and `users` deny
+everyone and unknown role ids never match. `TwitchAccount` builds the row's `RewardAccessRule`
+(exposed as `TwitchReward.accessRule()`); its `evaluate` resolves `broadcaster` from the EventSub ids
+and `moderator`/`vip`/`subscriber` through Helix (`moderation:read`, `channel:read:vips`,
+`channel:read:subscriptions`; a missing scope counts as "role not held"). A denied redemption is
+cancelled with `CANCELED`, never reaches the media service, and the viewer gets a Russian chat
+notice.
+
 ## COMMANDS
 ```bash
 ./mvnw test                          # unit tests + JaCoCo
@@ -97,7 +115,7 @@ oda-twitch-service/
 ## NOTES
 - Requires env vars: `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET` (required); `JDBC_URL`, `JDBC_USER`, `JDBC_PASSWORD`, `RABBITMQ_HOST` (defaults in `application-standalone.yml`).
 - `@Client("twitch-api")`/`@Client("twitch-id")` URLs come from `micronaut.http.services.*.urls` env vars — NOT in repo config; must be set at deploy time.
-- Shared logic lives in `oda-rabbit-conf` (0.12.250): `AMQPConfiguration`, `MessageProcessor`, `AbstractMessageHandler`, `TwitchFacade`, `TokenRPC`, `events.twitch` domain.
+- Shared logic lives in `oda-rabbit-conf` (0.12.251): `AMQPConfiguration`, `MessageProcessor`, `AbstractMessageHandler`, `TwitchFacade`, `TokenRPC`, `events.twitch` domain.
 - CI is externalized: `.github/workflows/maven.yml` delegates to `OpenDonationAssistant/oda-libraries@master`; release tags = GitHub RUN_NUMBER.
 - Known TODO: `TwitchAccountRepository.create` doesn't check duplicates.
 - `.mvn/wrapper/` is gitignored — clean checkouts rely on `mvnw` bootstrap.

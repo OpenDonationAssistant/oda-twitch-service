@@ -45,6 +45,8 @@ final class TwitchEventFixtures {
   static final class Builder {
 
     private @Nullable String id;
+    private @Nullable String userId;
+    private @Nullable String userLogin;
     private @Nullable String userName;
     private @Nullable String tier;
     private @Nullable Boolean isPermanent;
@@ -62,6 +64,16 @@ final class TwitchEventFixtures {
 
     Builder id(String value) {
       this.id = value;
+      return this;
+    }
+
+    Builder userId(String value) {
+      this.userId = value;
+      return this;
+    }
+
+    Builder userLogin(String value) {
+      this.userLogin = value;
       return this;
     }
 
@@ -139,6 +151,8 @@ final class TwitchEventFixtures {
       return new TwitchEventsWebhook.Event(
         id,
         null,
+        userId,
+        userLogin,
         userName,
         tier,
         null,

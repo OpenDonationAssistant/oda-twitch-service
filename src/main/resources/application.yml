@@ -35,6 +35,9 @@ micronaut:
     config-listener:
       type: fixed
       nThreads: 1
+    followers-listener:
+      type: fixed
+      nThreads: 1
 twitch:
   client:
     id: ${TWITCH_CLIENT_ID}

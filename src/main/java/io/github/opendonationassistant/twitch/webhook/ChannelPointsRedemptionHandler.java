@@ -1,13 +1,20 @@
 package io.github.opendonationassistant.twitch.webhook;
 
+import io.github.opendonationassistant.commons.logging.ODALogger;
+import io.github.opendonationassistant.twitch.repository.RewardAccessDecision;
+import io.github.opendonationassistant.twitch.repository.RewardAccessRule;
+import io.github.opendonationassistant.twitch.repository.TwitchReward;
 import jakarta.inject.Singleton;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import org.jspecify.annotations.Nullable;
 
 @Singleton
 public class ChannelPointsRedemptionHandler implements TwitchEventHandler {
+
+  private final ODALogger log = new ODALogger(this);
 
   @Override
   public boolean canHandle(String type) {
@@ -39,15 +46,58 @@ public class ChannelPointsRedemptionHandler implements TwitchEventHandler {
         it
           .filter(r -> r.data().id().equals(reward.id()))
           .map(r ->
-            r.addMedia(
-              event.id(),
-              mediaId(context.messageId()),
-              userInput,
-              userName
-            )
+            r
+              .accessRule()
+              .evaluate(
+                new RewardAccessRule.Redeemer(
+                  event.broadcasterId(),
+                  event.userId(),
+                  event.userLogin(),
+                  userName
+                )
+              )
+              .thenCompose(decision ->
+                decision.allowed()
+                  ? r.addMedia(
+                    event.id(),
+                    mediaId(context.messageId()),
+                    userInput,
+                    userName
+                  )
+                  : deny(context, r, event.id(), decision, userName)
+              )
           )
           .orElseGet(() -> CompletableFuture.<Void>completedFuture(null))
       );
+  }
+
+  private CompletableFuture<Void> deny(
+    EventContext context,
+    TwitchReward reward,
+    @Nullable String redemptionId,
+    RewardAccessDecision decision,
+    String requester
+  ) {
+    log.info(
+      "Denied reward redemption by access rule",
+      Map.of(
+        "recipientId",
+        context.account().recipientId(),
+        "rewardId",
+        reward.data().id(),
+        "mode",
+        decision.mode().id(),
+        "deniedBy",
+        decision.deniedBy(),
+        "requester",
+        requester
+      )
+    );
+    return reward.denyRedemption(
+      redemptionId,
+      requester,
+      decision.reason()
+    );
   }
 
   private static String mediaId(@Nullable String messageId) {

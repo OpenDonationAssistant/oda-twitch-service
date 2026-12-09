@@ -8,6 +8,7 @@ import io.github.opendonationassistant.integration.twitch.TwitchApiClient;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.UpdateCustomRewardRequest;
 import io.github.opendonationassistant.integration.twitch.TwitchClient;
 import io.github.opendonationassistant.rabbit.Exchange;
+import io.github.opendonationassistant.twitch.repository.RewardAccessRuleData;
 import io.github.opendonationassistant.twitch.repository.TwitchAccount;
 import io.github.opendonationassistant.twitch.repository.TwitchAccountRepository;
 import io.github.opendonationassistant.twitch.repository.TwitchRewardData;
@@ -20,6 +21,7 @@ import jakarta.inject.Inject;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
@@ -134,34 +136,70 @@ public class ConfigListener
       return;
     }
 
+    var allowRule = RewardAccessRuleData.from(
+      findPropertyValue(properties, "music-" + system + "-request-allow")
+    );
+    log.info("music-" + system + "-request-allow applied", () ->
+      allowRuleContext(account, widgetId, allowRule)
+    );
+
     rewardRepository
-      .findOneByWidgetId(widgetId)
+      .findByRecipientIdAndType(account.recipientId(), "music")
+      .join()
       .ifPresentOrElse(
         reward -> {
-          twitch
-            .updateCustomReward(
-              account.recipientId(),
-              account.refreshTokenId(),
-              account.twitchId(),
+          rewardRepository.update(
+            new TwitchRewardData(
               reward.id(),
-              new UpdateCustomRewardRequest(
-                title,
-                cost,
-                null,
-                true,
-                null,
-                true,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                false
-              )
+              reward.recipientId(),
+              reward.refreshTokenId(),
+              widgetId,
+              reward.type(),
+              allowRule
             )
-            .join();
+          );
+          try {
+            twitch
+              .updateCustomReward(
+                account.recipientId(),
+                account.refreshTokenId(),
+                account.twitchId(),
+                reward.id(),
+                new UpdateCustomRewardRequest(
+                  title,
+                  cost,
+                  null,
+                  true,
+                  null,
+                  true,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  false
+                )
+              )
+              .join();
+          } catch (RuntimeException e) {
+            log.error(
+              "Failed to update reward",
+              Map.of(
+                "recipientId",
+                account.recipientId(),
+                "refreshTokenId",
+                account.refreshTokenId(),
+                "rewardId",
+                reward.id(),
+                "error",
+                Objects.toString(e.getMessage(), "")
+              ),
+              e
+            );
+            throw e;
+          }
         },
         () -> {
           var response = twitch
@@ -212,12 +250,62 @@ public class ConfigListener
                 account.recipientId(),
                 account.refreshTokenId(),
                 widgetId,
-                "music"
+                "music",
+                allowRule
               )
             );
           });
         }
       );
+  }
+
+  private static Map<String, ?> allowRuleContext(
+    TwitchAccount account,
+    String widgetId,
+    @Nullable RewardAccessRuleData rule
+  ) {
+    if (rule == null) {
+      return Map.of(
+        "recipientId",
+        account.recipientId(),
+        "widgetId",
+        widgetId,
+        "mode",
+        "absent",
+        "roles",
+        0,
+        "users",
+        0,
+        "excludedUsers",
+        0
+      );
+    }
+    return Map.of(
+      "recipientId",
+      account.recipientId(),
+      "widgetId",
+      widgetId,
+      "mode",
+      rule.resolvedMode().id(),
+      "roles",
+      rule.roles().size(),
+      "users",
+      rule.users().size(),
+      "excludedUsers",
+      rule.excludedUsers().size()
+    );
+  }
+
+  private @Nullable Object findPropertyValue(
+    List<WidgetProperty> properties,
+    String name
+  ) {
+    return properties
+      .stream()
+      .filter(p -> name.equals(p.name()))
+      .findFirst()
+      .map(WidgetProperty::value)
+      .orElse(null);
   }
 
   private boolean findBoolProperty(

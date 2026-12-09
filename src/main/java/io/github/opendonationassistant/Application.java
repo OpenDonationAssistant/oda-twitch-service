@@ -8,6 +8,7 @@ import io.github.opendonationassistant.rabbit.RabbitClient;
 import io.github.opendonationassistant.rabbit.TokenRPC;
 import io.github.opendonationassistant.twitch.listener.CommandListener;
 import io.github.opendonationassistant.twitch.listener.ConfigListener;
+import io.github.opendonationassistant.twitch.listener.handler.FollowersCountHandler;
 import io.micronaut.context.ApplicationContextBuilder;
 import io.micronaut.context.ApplicationContextConfigurer;
 import io.micronaut.context.annotation.ContextConfigurer;
@@ -77,6 +78,13 @@ public class Application {
       )
     );
     bindings.add(ConfigListener.BINDING);
+    bindings.add(Exchange.Exchange(Exchange.TWITCH, Map.of()));
+    bindings.add(
+      Exchange.Exchange(
+        "rpc",
+        Map.of(FollowersCountHandler.BINDING, FollowersCountHandler.QUEUE)
+      )
+    );
     return new AMQPConfiguration(bindings);
   }
 

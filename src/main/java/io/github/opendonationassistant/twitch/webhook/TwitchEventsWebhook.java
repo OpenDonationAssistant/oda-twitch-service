@@ -137,6 +137,8 @@ public class TwitchEventsWebhook {
   public static record Event(
     @Nullable @JsonProperty("id") String id,
     @Nullable @JsonProperty("broadcaster_user_id") String broadcasterId,
+    @Nullable @JsonProperty("user_id") String userId,
+    @Nullable @JsonProperty("user_login") String userLogin,
     @Nullable @JsonProperty("user_name") String userName,
     @Nullable @JsonProperty("tier") String tier,
     @Nullable @JsonProperty("is_gift") Boolean isGift,

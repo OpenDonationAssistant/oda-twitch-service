@@ -37,21 +37,28 @@ public class TwitchReward {
   private final MediaRPC mediaRPC;
   private final Messaging messaging;
   private final RedemptionRefund refund;
+  private final RewardAccessRule accessRule;
 
   public TwitchReward(
     TwitchRewardData data,
     MediaRPC mediaRPC,
     Messaging messaging,
-    RedemptionRefund refund
+    RedemptionRefund refund,
+    RewardAccessRule accessRule
   ) {
     this.data = data;
     this.mediaRPC = mediaRPC;
     this.messaging = messaging;
     this.refund = refund;
+    this.accessRule = accessRule;
   }
 
   public TwitchRewardData data() {
     return data;
+  }
+
+  public RewardAccessRule accessRule() {
+    return accessRule;
   }
 
   public CompletableFuture<Void> addMedia(
@@ -131,25 +138,65 @@ public class TwitchReward {
       });
   }
 
+  public CompletableFuture<Void> denyRedemption(
+    @Nullable String redemptionId,
+    String requester,
+    String reason
+  ) {
+    final CompletableFuture<Void> refunded = returnRedemption(
+      redemptionId,
+      "Returned reward redemption denied by access rule"
+    );
+    final var unusedChat = refunded.whenComplete((ignored, failure) -> {
+      final var unusedNotification = sendDenialChatMessage(requester, reason);
+    });
+    return refunded;
+  }
+
   private CompletableFuture<Void> handleFailure(
     @Nullable String redemptionId,
     @Nullable String reason
   ) {
-    final CompletableFuture<Void> refunded = returnRedemption(redemptionId);
-    refunded.whenComplete((ignored, failure) -> sendFailureChatMessage(reason));
+    final CompletableFuture<Void> refunded = returnRedemption(
+      redemptionId,
+      "Returned reward redemption after failed media request"
+    );
+    final var unusedChat = refunded.whenComplete((ignored, failure) -> {
+      final var unusedNotification = sendFailureChatMessage(reason);
+    });
     return refunded;
   }
 
   private CompletableFuture<Void> sendFailureChatMessage(
     @Nullable String reason
   ) {
+    return sendChatMessage(
+      failureChatMessage(reason),
+      "Failed to send chat message about failed media request"
+    );
+  }
+
+  private CompletableFuture<Void> sendDenialChatMessage(
+    String requester,
+    String reason
+  ) {
+    return sendChatMessage(
+      denialChatMessage(requester, reason),
+      "Failed to send chat message about denied reward redemption"
+    );
+  }
+
+  private CompletableFuture<Void> sendChatMessage(
+    String content,
+    String logMessage
+  ) {
     try {
       return messaging
-        .send(failureChatMessage(reason))
+        .send(content)
         .thenAccept(response -> {
           if (response != null && response.error() != null) {
             log.error(
-              "Failed to send chat message about failed media request",
+              logMessage,
               Map.of(
                 "recipientId",
                 data.recipientId(),
@@ -163,24 +210,20 @@ public class TwitchReward {
         })
         .exceptionally(failure -> {
           log.error(
-            "Failed to send chat message about failed media request: recipientId=" +
-            data.recipientId(),
+            logMessage + ": recipientId=" + data.recipientId(),
             asException(failure)
           );
           return null;
         });
     } catch (RuntimeException e) {
-      log.error(
-        "Failed to send chat message about failed media request: recipientId=" +
-        data.recipientId(),
-        e
-      );
+      log.error(logMessage + ": recipientId=" + data.recipientId(), e);
       return CompletableFuture.completedFuture(null);
     }
   }
 
   private CompletableFuture<Void> returnRedemption(
-    @Nullable String redemptionId
+    @Nullable String redemptionId,
+    String returnLogMessage
   ) {
     if (redemptionId == null) {
       log.warn(
@@ -203,19 +246,14 @@ public class TwitchReward {
       return CompletableFuture.completedFuture(null);
     }
     return cancellation
-      .thenAccept(ignored ->
-        log.info(
-          "Returned reward redemption after failed media request",
-          Map.of(
-            "recipientId",
-            data.recipientId(),
-            "rewardId",
-            data.id(),
-            "redemptionId",
-            redemptionId
-          )
-        )
-      )
+      .thenAccept(ignored -> log.info(returnLogMessage, Map.of(
+        "recipientId",
+        data.recipientId(),
+        "rewardId",
+        data.id(),
+        "redemptionId",
+        redemptionId
+      )))
       .exceptionally(failure -> {
         log.error(
           "Failed to return reward redemption: recipientId=" +
@@ -253,6 +291,14 @@ public class TwitchReward {
       .filter(it -> !it.isEmpty())
       .orElse(UNKNOWN_FAILURE);
     var message = "Не удалось добавить медиа: " + detail;
+    return message.length() <= MAX_CHAT_MESSAGE_LENGTH
+      ? message
+      : message.substring(0, MAX_CHAT_MESSAGE_LENGTH);
+  }
+
+  private static String denialChatMessage(String requester, String reason) {
+    var message =
+      requester.strip() + ", награда недоступна: " + reason + ". Баллы возвращены.";
     return message.length() <= MAX_CHAT_MESSAGE_LENGTH
       ? message
       : message.substring(0, MAX_CHAT_MESSAGE_LENGTH);

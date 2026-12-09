@@ -14,6 +14,7 @@ import static org.mockito.Mockito.when;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.CreateCustomRewardRequest;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.CustomReward;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.DataWrapper;
+import io.github.opendonationassistant.integration.twitch.TwitchApiClient.FollowersResponse;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.GetUserResponse;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.SendAnnouncementRequest;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.SendChatMessageRequest;
@@ -27,6 +28,7 @@ import io.github.opendonationassistant.integration.twitch.TwitchIdClient.GetAcce
 import io.github.opendonationassistant.rabbit.AsyncTokenRPC;
 import io.github.opendonationassistant.rabbit.TokenRPC.TokenRequest;
 import io.github.opendonationassistant.rabbit.TokenRPC.TokenResponse;
+import java.net.URI;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -34,6 +36,7 @@ import java.util.concurrent.CompletionException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.zalando.problem.Problem;
+import org.zalando.problem.Status;
 
 public class TwitchClientTest {
 
@@ -198,6 +201,9 @@ public class TwitchClientTest {
     var problem = assertInstanceOf(Problem.class, thrown.getCause());
     assertEquals("Unauthorized", problem.getTitle());
     assertEquals("no access token", problem.getDetail());
+    assertEquals(Status.UNAUTHORIZED, problem.getStatus());
+    assertEquals("upstream_unauthorized", problem.getParameters().get("code"));
+    assertEquals(URI.create("/problems/upstream_unauthorized"), problem.getType());
   }
 
   @Test
@@ -231,6 +237,8 @@ public class TwitchClientTest {
     var problem = assertInstanceOf(Problem.class, thrown.getCause());
     assertEquals("Unauthorized", problem.getTitle());
     assertEquals("Unauthorized", problem.getDetail());
+    assertEquals(Status.UNAUTHORIZED, problem.getStatus());
+    assertEquals("upstream_unauthorized", problem.getParameters().get("code"));
   }
 
   @Test
@@ -405,5 +413,66 @@ public class TwitchClientTest {
     client.createCustomReward("rec-1", "rt-1", "tw-1", request).join();
 
     verify(api).createCustomReward(CLIENT_ID, "Bearer user-token", "tw-1", request);
+  }
+
+  @Test
+  public void getFollowersCountReturnsHelixTotal() {
+    givenUserToken("user-token");
+    when(api.getFollowers(eq(CLIENT_ID), eq("Bearer user-token"), eq("tw-1"), eq(1)))
+      .thenReturn(
+        CompletableFuture.completedFuture(
+          new FollowersResponse(1234, List.of())
+        )
+      );
+
+    var count = client.getFollowersCount("rec-1", "rt-1", "tw-1").join();
+
+    assertEquals(Integer.valueOf(1234), count);
+  }
+
+  @Test
+  public void getFollowersCountKeepsRealZero() {
+    givenUserToken("user-token");
+    when(api.getFollowers(any(), any(), any(), any()))
+      .thenReturn(
+        CompletableFuture.completedFuture(new FollowersResponse(0, List.of()))
+      );
+
+    var count = client.getFollowersCount("rec-1", "rt-1", "tw-1").join();
+
+    assertEquals(Integer.valueOf(0), count);
+  }
+
+  @Test
+  public void getFollowersCountFailsWhenTotalIsMissing() {
+    givenUserToken("user-token");
+    when(api.getFollowers(any(), any(), any(), any()))
+      .thenReturn(
+        CompletableFuture.completedFuture(
+          new FollowersResponse(null, List.of())
+        )
+      );
+
+    var thrown = assertThrows(
+      CompletionException.class,
+      () -> client.getFollowersCount("rec-1", "rt-1", "tw-1").join()
+    );
+
+    assertInstanceOf(IllegalStateException.class, thrown.getCause());
+  }
+
+  @Test
+  public void getFollowersCountFailsWhenPayloadIsMissing() {
+    givenUserToken("user-token");
+    when(api.getFollowers(any(), any(), any(), any())).thenReturn(
+      CompletableFuture.completedFuture(null)
+    );
+
+    var thrown = assertThrows(
+      CompletionException.class,
+      () -> client.getFollowersCount("rec-1", "rt-1", "tw-1").join()
+    );
+
+    assertInstanceOf(IllegalStateException.class, thrown.getCause());
   }
 }

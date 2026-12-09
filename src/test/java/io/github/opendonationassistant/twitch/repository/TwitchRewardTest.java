@@ -3,6 +3,7 @@ package io.github.opendonationassistant.twitch.repository;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -35,6 +36,7 @@ public class TwitchRewardTest {
   private MediaRPC mediaRPC;
   private TwitchReward.Messaging messaging;
   private TwitchReward.RedemptionRefund refund;
+  private RewardAccessRule accessRule;
   private TwitchReward reward;
 
   @BeforeEach
@@ -42,7 +44,8 @@ public class TwitchRewardTest {
     mediaRPC = mock(MediaRPC.class);
     messaging = mock(TwitchReward.Messaging.class);
     refund = mock(TwitchReward.RedemptionRefund.class);
-    reward = new TwitchReward(DATA, mediaRPC, messaging, refund);
+    accessRule = mock(RewardAccessRule.class);
+    reward = new TwitchReward(DATA, mediaRPC, messaging, refund, accessRule);
   }
 
   private void givenMediaAdded() {
@@ -84,6 +87,11 @@ public class TwitchRewardTest {
     when(refund.cancel(any())).thenReturn(
       CompletableFuture.<Void>completedFuture(null)
     );
+  }
+
+  @Test
+  public void exposesRewardAccessRule() {
+    assertSame(accessRule, reward.accessRule());
   }
 
   @Test

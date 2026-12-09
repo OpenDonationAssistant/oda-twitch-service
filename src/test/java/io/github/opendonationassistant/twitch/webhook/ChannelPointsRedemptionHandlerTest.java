@@ -13,10 +13,19 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import io.github.opendonationassistant.integration.media.MediaRPC;
+import io.github.opendonationassistant.integration.twitch.TwitchApiClient.DataWrapper;
+import io.github.opendonationassistant.integration.twitch.TwitchApiClient.RoleMember;
+import io.github.opendonationassistant.integration.twitch.TwitchApiClient.SendChatMessageResponse;
+import io.github.opendonationassistant.integration.twitch.TwitchClient;
+import io.github.opendonationassistant.twitch.repository.RewardAccessDecision;
+import io.github.opendonationassistant.twitch.repository.RewardAccessRule;
+import io.github.opendonationassistant.twitch.repository.RewardAccessRuleData;
 import io.github.opendonationassistant.twitch.repository.TwitchAccount;
 import io.github.opendonationassistant.twitch.repository.TwitchReward;
 import io.github.opendonationassistant.twitch.repository.TwitchRewardData;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -27,13 +36,45 @@ import org.mockito.ArgumentCaptor;
 
 public class ChannelPointsRedemptionHandlerTest {
 
+  private static final String SELECTED_REASON =
+    "этот заказ доступен не всем зрителям";
+
   private TwitchAccount account;
+  private TwitchClient twitch;
+  private MediaRPC mediaRPC;
+  private TwitchReward.Messaging messaging;
+  private TwitchReward.RedemptionRefund refund;
   private ChannelPointsRedemptionHandler handler;
 
   @BeforeEach
   public void setUp() {
     account = mock(TwitchAccount.class);
+    twitch = mock(TwitchClient.class);
+    mediaRPC = mock(MediaRPC.class);
+    messaging = mock(TwitchReward.Messaging.class);
+    refund = mock(TwitchReward.RedemptionRefund.class);
     handler = new ChannelPointsRedemptionHandler();
+    when(account.recipientId()).thenReturn("rec");
+    when(account.refreshTokenId()).thenReturn("rt");
+    when(account.twitchId()).thenReturn("b-1");
+    when(mediaRPC.add(any())).thenReturn(
+      CompletableFuture.completedFuture(
+        new MediaRPC.AddMediaResponse("media-1", "ok")
+      )
+    );
+    when(messaging.send(any())).thenReturn(
+      CompletableFuture.completedFuture(
+        new DataWrapper<List<SendChatMessageResponse>>(
+          List.of(new SendChatMessageResponse("m-1", true)),
+          null,
+          null,
+          null
+        )
+      )
+    );
+    when(refund.cancel(any())).thenReturn(
+      CompletableFuture.<Void>completedFuture(null)
+    );
   }
 
   private static TwitchEventsWebhook.Event event(
@@ -41,9 +82,39 @@ public class ChannelPointsRedemptionHandlerTest {
     @Nullable String userInput,
     @Nullable String userName
   ) {
+    return event("b-1", "u-1", rewardId, userInput, userName);
+  }
+
+  private static TwitchEventsWebhook.Event event(
+    String broadcasterId,
+    String userId,
+    String rewardId,
+    @Nullable String userInput,
+    @Nullable String userName
+  ) {
+    return event(
+      broadcasterId,
+      userId,
+      userName,
+      rewardId,
+      userInput,
+      userName
+    );
+  }
+
+  private static TwitchEventsWebhook.Event event(
+    String broadcasterId,
+    String userId,
+    @Nullable String userLogin,
+    String rewardId,
+    @Nullable String userInput,
+    @Nullable String userName
+  ) {
     return new TwitchEventsWebhook.Event(
       "redemption-1",
-      null,
+      broadcasterId,
+      userId,
+      userLogin,
       userName,
       null,
       null,
@@ -69,6 +140,8 @@ public class ChannelPointsRedemptionHandlerTest {
   ) {
     return new TwitchEventsWebhook.Event(
       "redemption-1",
+      null,
+      null,
       null,
       "bob",
       null,
@@ -167,6 +240,7 @@ public class ChannelPointsRedemptionHandlerTest {
     handler.handle(context(event("r-2", "song.mp3", "bob"))).join();
 
     verify(reward, never()).addMedia(any(), any(), any(), any());
+    verify(reward, never()).accessRule();
   }
 
   @Test
@@ -268,11 +342,134 @@ public class ChannelPointsRedemptionHandlerTest {
     );
   }
 
+  @Test
+  public void evaluatesRewardAccessRuleForRedeemer() {
+    var accessRule = mock(RewardAccessRule.class);
+    when(accessRule.evaluate(any())).thenReturn(
+      CompletableFuture.completedFuture(
+        RewardAccessDecision.allow(RewardAccessRuleData.Mode.ALL)
+      )
+    );
+    var reward = mock(TwitchReward.class);
+    when(reward.data()).thenReturn(
+      new TwitchRewardData(
+        "r-1",
+        "rec",
+        "rt",
+        "widget",
+        "music",
+        RewardAccessRuleData.allowingAll()
+      )
+    );
+    when(reward.accessRule()).thenReturn(accessRule);
+    when(reward.addMedia(any(), any(), any(), any())).thenReturn(
+      CompletableFuture.completedFuture(null)
+    );
+    when(account.reward("music")).thenReturn(
+      CompletableFuture.completedFuture(Optional.of(reward))
+    );
+
+    handler
+      .handle(
+        context(
+          event("b-1", "u-1", "bob_login", "r-1", "song.mp3", "Bob Display")
+        )
+      )
+      .join();
+
+    verify(accessRule).evaluate(
+      new RewardAccessRule.Redeemer(
+        "b-1",
+        "u-1",
+        "bob_login",
+        "Bob Display"
+      )
+    );
+  }
+
+  @Test
+  public void addsMediaWhenAccessRuleAllows() {
+    var reward = realReward(RewardAccessRuleData.allowingAll());
+    when(account.reward("music")).thenReturn(
+      CompletableFuture.completedFuture(Optional.of(reward))
+    );
+
+    handler.handle(context(event("r-1", "song.mp3", "bob"))).join();
+
+    verify(mediaRPC).add(
+      new MediaRPC.AddMediaRequest(
+        mediaIdOf("message-1"),
+        "song.mp3",
+        "bob",
+        "rec",
+        "twitch"
+      )
+    );
+    verifyNoInteractions(messaging, refund);
+  }
+
+  @Test
+  public void deniesRedemptionWithoutCallingMediaService() {
+    var reward = realReward(
+      new RewardAccessRuleData(
+        "selected",
+        List.of(),
+        List.of(),
+        List.of("bob")
+      )
+    );
+    when(account.reward("music")).thenReturn(
+      CompletableFuture.completedFuture(Optional.of(reward))
+    );
+
+    handler.handle(context(event("r-1", "song.mp3", "bob"))).join();
+
+    verifyNoInteractions(mediaRPC);
+    verify(refund).cancel("redemption-1");
+    assertEquals(
+      "bob, награда недоступна: этот заказ доступен не всем зрителям. Баллы возвращены.",
+      captureChatMessage()
+    );
+  }
+
+  @Test
+  public void deniesRedemptionWhenNoRoleIsHeld() {
+    var reward = realReward(
+      new RewardAccessRuleData(
+        "selected",
+        List.of("moderator"),
+        List.of(),
+        List.of()
+      )
+    );
+    when(account.reward("music")).thenReturn(
+      CompletableFuture.completedFuture(Optional.of(reward))
+    );
+    when(twitch.getModerator("rec", "rt", "b-1", "u-1")).thenReturn(
+      CompletableFuture.completedFuture(
+        new DataWrapper<List<RoleMember>>(
+          List.of(),
+          null,
+          null,
+          null
+        )
+      )
+    );
+
+    handler.handle(context(event("r-1", "song.mp3", "bob"))).join();
+
+    verifyNoInteractions(mediaRPC);
+    verify(refund).cancel("redemption-1");
+    assertTrue(captureChatMessage().contains(SELECTED_REASON));
+  }
+
   private TwitchReward matchingReward() {
     var reward = mock(TwitchReward.class);
     when(reward.data()).thenReturn(
       new TwitchRewardData("r-1", "rec", "rt", "widget", "music")
     );
+    var accessRule = allowingAccessRule();
+    when(reward.accessRule()).thenReturn(accessRule);
     when(reward.addMedia(any(), any(), any(), any())).thenReturn(
       CompletableFuture.completedFuture(null)
     );
@@ -280,6 +477,32 @@ public class ChannelPointsRedemptionHandlerTest {
       CompletableFuture.completedFuture(Optional.of(reward))
     );
     return reward;
+  }
+
+  private static RewardAccessRule allowingAccessRule() {
+    var rule = mock(RewardAccessRule.class);
+    when(rule.evaluate(any())).thenReturn(
+      CompletableFuture.completedFuture(
+        RewardAccessDecision.allow(RewardAccessRuleData.Mode.ALL)
+      )
+    );
+    return rule;
+  }
+
+  private TwitchReward realReward(RewardAccessRuleData data) {
+    return new TwitchReward(
+      new TwitchRewardData("r-1", "rec", "rt", "widget", "music", data),
+      mediaRPC,
+      messaging,
+      refund,
+      new RewardAccessRule(data, account, twitch)
+    );
+  }
+
+  private String captureChatMessage() {
+    var captor = ArgumentCaptor.forClass(String.class);
+    verify(messaging).send(captor.capture());
+    return captor.getValue();
   }
 
   private static String mediaIdOf(String messageId) {

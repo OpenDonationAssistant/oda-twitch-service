@@ -1,14 +1,18 @@
 package io.github.opendonationassistant.integration.twitch;
 
+import io.github.opendonationassistant.commons.problem.ApiProblem;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.CreateCustomRewardRequest;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.CustomReward;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.DataWrapper;
+import io.github.opendonationassistant.integration.twitch.TwitchApiClient.FollowersResponse;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.GetUserResponse;
+import io.github.opendonationassistant.integration.twitch.TwitchApiClient.RoleMember;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.SendAnnouncementRequest;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.SendChatMessageRequest;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.SendChatMessageResponse;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.Stream;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.SubscribeRequest;
+import io.github.opendonationassistant.integration.twitch.TwitchApiClient.Subscriber;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.Subscription;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.UpdateCustomRewardRequest;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.UpdateRedemptionStatusRequest;
@@ -26,7 +30,7 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
-import org.zalando.problem.Problem;
+import org.zalando.problem.Status;
 
 @Singleton
 public class TwitchClient {
@@ -203,6 +207,62 @@ public class TwitchClient {
     );
   }
 
+  public CompletableFuture<DataWrapper<List<Subscriber>>> getSubscriber(
+    String recipientId,
+    String refreshTokenId,
+    String broadcasterId,
+    String userId
+  ) {
+    return runWithToken(recipientId, refreshTokenId, auth ->
+      api.getSubscriber(clientId, auth, broadcasterId, userId)
+    );
+  }
+
+  public CompletableFuture<DataWrapper<List<RoleMember>>> getModerator(
+    String recipientId,
+    String refreshTokenId,
+    String broadcasterId,
+    String userId
+  ) {
+    return runWithToken(recipientId, refreshTokenId, auth ->
+      api.getModerator(clientId, auth, broadcasterId, userId)
+    );
+  }
+
+  public CompletableFuture<DataWrapper<List<RoleMember>>> getVip(
+    String recipientId,
+    String refreshTokenId,
+    String broadcasterId,
+    String userId
+  ) {
+    return runWithToken(recipientId, refreshTokenId, auth ->
+      api.getVip(clientId, auth, broadcasterId, userId)
+    );
+  }
+
+  public CompletableFuture<Integer> getFollowersCount(
+    String recipientId,
+    String refreshTokenId,
+    String broadcasterId
+  ) {
+    return runWithToken(recipientId, refreshTokenId, auth ->
+      api.getFollowers(clientId, auth, broadcasterId, 1)
+    ).thenApply(TwitchClient::knownFollowers);
+  }
+
+  private static Integer knownFollowers(
+    @Nullable FollowersResponse response
+  ) {
+    if (response == null) {
+      throw new IllegalStateException("Twitch returned no followers payload");
+    }
+    var total = response.total();
+    if (total == null) {
+      throw new IllegalStateException("Twitch returned no followers total");
+    }
+    return total;
+  }
+
   public CompletableFuture<DataWrapper<List<CustomReward>>> createCustomReward(
     String recipientId,
     String refreshTokenId,
@@ -267,14 +327,14 @@ public class TwitchClient {
       .thenCompose(token -> {
         if (token == null || token.token() == null) {
           return CompletableFuture.failedFuture(
-            Problem.builder()
-              .withTitle("Unauthorized")
-              .withDetail(
-                Optional.ofNullable(token)
-                  .map(TokenResponse::message)
-                  .orElse("Unauthorized")
-              )
-              .build()
+            ApiProblem.of(
+              Status.UNAUTHORIZED,
+              "upstream_unauthorized",
+              "Unauthorized",
+              Optional.ofNullable(token)
+                .map(TokenResponse::message)
+                .orElse("Unauthorized")
+            )
           );
         }
         var authHeader = "Bearer %s".formatted(token.token());

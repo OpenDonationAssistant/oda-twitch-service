@@ -55,7 +55,8 @@ public class TwitchAccount {
             it,
             mediaRPC,
             this::sendMessage,
-            redemptionId -> cancelRedemption(it.id(), redemptionId)
+            redemptionId -> cancelRedemption(it.id(), redemptionId),
+            new RewardAccessRule(it.allowRule(), this, twitch)
           )
         )
       );

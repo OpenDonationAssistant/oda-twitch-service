@@ -63,6 +63,32 @@ public class TwitchAccountTest {
   }
 
   @Test
+  public void linkedRewardEvaluatesStoredAccessRule() {
+    var rule = new RewardAccessRuleData(
+      "selected",
+      List.of("broadcaster"),
+      List.of(),
+      List.of()
+    );
+    when(rewards.findByRecipientIdAndType("rec", "music")).thenReturn(
+      CompletableFuture.completedFuture(
+        Optional.of(
+          new TwitchRewardData("r-1", "rec", "rt", "widget", "music", rule)
+        )
+      )
+    );
+
+    var reward = account.reward("music").join().orElseThrow();
+    var decision = reward
+      .accessRule()
+      .evaluate(new RewardAccessRule.Redeemer(null, "tw", "login", "Login"))
+      .join();
+
+    assertTrue(decision.allowed());
+    assertEquals(RewardAccessRuleData.Mode.SELECTED, decision.mode());
+  }
+
+  @Test
   public void returnsEmptyWhenAccountHasNoLinkedReward() {
     when(rewards.findByRecipientIdAndType("rec", "music")).thenReturn(
       CompletableFuture.completedFuture(Optional.empty())

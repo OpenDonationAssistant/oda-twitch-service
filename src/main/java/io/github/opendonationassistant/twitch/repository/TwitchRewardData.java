@@ -14,5 +14,24 @@ public record TwitchRewardData(
   @MappedProperty(value = "refresh_token_id", type = DataType.UUID)
   String refreshTokenId,
   @MappedProperty(type = DataType.UUID) String widgetId,
-  @MappedProperty("type") String type
-) {}
+  @MappedProperty("type") String type,
+  @MappedProperty(value = "allow_rule", type = DataType.JSON)
+  RewardAccessRuleData allowRule
+) {
+  public TwitchRewardData(
+    String id,
+    String recipientId,
+    String refreshTokenId,
+    String widgetId,
+    String type
+  ) {
+    this(
+      id,
+      recipientId,
+      refreshTokenId,
+      widgetId,
+      type,
+      RewardAccessRuleData.allowingAll()
+    );
+  }
+}
