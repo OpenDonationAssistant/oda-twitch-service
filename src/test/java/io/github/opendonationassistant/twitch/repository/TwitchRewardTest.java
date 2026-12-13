@@ -145,7 +145,13 @@ public class TwitchRewardTest {
       .join();
 
     verify(mediaRPC).add(
-      new MediaRPC.AddMediaRequest("media-1", "song.mp3", "bob", "rec", "twitch")
+      new MediaRPC.AddMediaRequest(
+        "media-1",
+        "song.mp3",
+        "bob",
+        "rec",
+        "twitch"
+      )
     );
     verifyNoInteractions(chat, twitch);
   }
@@ -161,13 +167,7 @@ public class TwitchRewardTest {
       .join();
 
     verifyNoInteractions(mediaRPC);
-    verify(twitch).cancelRedemption(
-      "rec",
-      "rt",
-      "tw",
-      "r-1",
-      "redemption-1"
-    );
+    verify(twitch).cancelRedemption("rec", "rt", "tw", "r-1", "redemption-1");
     assertEquals(
       "bob, награда недоступна: " + SELECTED_REASON + ". Баллы возвращены.",
       captureChatMessage()
@@ -195,7 +195,13 @@ public class TwitchRewardTest {
 
     result.join();
     verify(mediaRPC).add(
-      new MediaRPC.AddMediaRequest("media-1", "song.mp3", "bob", "rec", "twitch")
+      new MediaRPC.AddMediaRequest(
+        "media-1",
+        "song.mp3",
+        "bob",
+        "rec",
+        "twitch"
+      )
     );
   }
 
@@ -206,7 +212,13 @@ public class TwitchRewardTest {
     reward.addMedia("redemption-1", "media-1", "song.mp3", "bob").join();
 
     verify(mediaRPC).add(
-      new MediaRPC.AddMediaRequest("media-1", "song.mp3", "bob", "rec", "twitch")
+      new MediaRPC.AddMediaRequest(
+        "media-1",
+        "song.mp3",
+        "bob",
+        "rec",
+        "twitch"
+      )
     );
     verifyNoInteractions(chat, twitch);
   }
@@ -216,24 +228,13 @@ public class TwitchRewardTest {
     givenMediaFailed("boom");
     givenChatMessageSent();
     var pendingCancellation = new CompletableFuture<Void>();
-    when(
-      twitch.cancelRedemption(any(), any(), any(), any(), any())
-    ).thenReturn(pendingCancellation);
-
-    var result = reward.addMedia(
-      "redemption-1",
-      "media-1",
-      "song.mp3",
-      "bob"
+    when(twitch.cancelRedemption(any(), any(), any(), any(), any())).thenReturn(
+      pendingCancellation
     );
 
-    verify(twitch).cancelRedemption(
-      "rec",
-      "rt",
-      "tw",
-      "r-1",
-      "redemption-1"
-    );
+    var result = reward.addMedia("redemption-1", "media-1", "song.mp3", "bob");
+
+    verify(twitch).cancelRedemption("rec", "rt", "tw", "r-1", "redemption-1");
     verify(chat, never()).send(any());
     assertFalse(result.isDone());
 
@@ -250,19 +251,11 @@ public class TwitchRewardTest {
     givenRedemptionReturned();
 
     assertDoesNotThrow(() ->
-      reward
-        .addMedia("redemption-1", "media-1", "song.mp3", "bob")
-        .join()
+      reward.addMedia("redemption-1", "media-1", "song.mp3", "bob").join()
     );
 
     assertEquals("Не удалось добавить медиа: boom", captureChatMessage());
-    verify(twitch).cancelRedemption(
-      "rec",
-      "rt",
-      "tw",
-      "r-1",
-      "redemption-1"
-    );
+    verify(twitch).cancelRedemption("rec", "rt", "tw", "r-1", "redemption-1");
   }
 
   @Test
@@ -272,19 +265,11 @@ public class TwitchRewardTest {
     givenRedemptionReturned();
 
     assertDoesNotThrow(() ->
-      reward
-        .addMedia("redemption-1", "media-1", "song.mp3", "bob")
-        .join()
+      reward.addMedia("redemption-1", "media-1", "song.mp3", "bob").join()
     );
 
     assertEquals("Не удалось добавить медиа: boom", captureChatMessage());
-    verify(twitch).cancelRedemption(
-      "rec",
-      "rt",
-      "tw",
-      "r-1",
-      "redemption-1"
-    );
+    verify(twitch).cancelRedemption("rec", "rt", "tw", "r-1", "redemption-1");
   }
 
   @Test
@@ -299,13 +284,7 @@ public class TwitchRewardTest {
       "Не удалось добавить медиа: Слишком длинное видео",
       captureChatMessage()
     );
-    verify(twitch).cancelRedemption(
-      "rec",
-      "rt",
-      "tw",
-      "r-1",
-      "redemption-1"
-    );
+    verify(twitch).cancelRedemption("rec", "rt", "tw", "r-1", "redemption-1");
   }
 
   @Test
@@ -326,18 +305,10 @@ public class TwitchRewardTest {
     givenRedemptionReturned();
 
     assertDoesNotThrow(() ->
-      reward
-        .addMedia("redemption-1", "media-1", "song.mp3", "bob")
-        .join()
+      reward.addMedia("redemption-1", "media-1", "song.mp3", "bob").join()
     );
 
-    verify(twitch).cancelRedemption(
-      "rec",
-      "rt",
-      "tw",
-      "r-1",
-      "redemption-1"
-    );
+    verify(twitch).cancelRedemption("rec", "rt", "tw", "r-1", "redemption-1");
   }
 
   @Test
@@ -373,9 +344,7 @@ public class TwitchRewardTest {
     );
 
     assertDoesNotThrow(() ->
-      reward
-        .addMedia("redemption-1", "media-1", "song.mp3", "bob")
-        .join()
+      reward.addMedia("redemption-1", "media-1", "song.mp3", "bob").join()
     );
 
     verify(chat).send(any());
