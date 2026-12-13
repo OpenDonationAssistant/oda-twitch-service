@@ -33,6 +33,10 @@ public class TwitchRewardTest {
     "widget",
     "music"
   );
+  private static final String SELECTED_REASON =
+    "этот заказ доступен не всем зрителям";
+  private static final RewardAccessRule.Redeemer REDEEMER =
+    new RewardAccessRule.Redeemer("b-1", "u-1", "bob", "bob");
 
   private MediaRPC mediaRPC;
   private TwitchAccount account;
@@ -94,9 +98,105 @@ public class TwitchRewardTest {
     );
   }
 
+  private void givenAccessAllowed() {
+    when(accessRule.evaluate(any())).thenReturn(
+      CompletableFuture.completedFuture(
+        RewardAccessDecision.allow(RewardAccessRuleData.Mode.ALL)
+      )
+    );
+  }
+
+  private void givenAccessDenied(String reason, String deniedBy) {
+    when(accessRule.evaluate(any())).thenReturn(
+      CompletableFuture.completedFuture(
+        RewardAccessDecision.deny(
+          RewardAccessRuleData.Mode.SELECTED,
+          reason,
+          deniedBy
+        )
+      )
+    );
+  }
+
   @Test
   public void exposesRewardAccessRule() {
     assertSame(accessRule, reward.accessRule());
+  }
+
+  @Test
+  public void executesAccessRuleEvaluationForRedeemer() {
+    givenAccessAllowed();
+    givenMediaAdded();
+
+    reward
+      .execute(REDEEMER, "redemption-1", "media-1", "song.mp3", "bob")
+      .join();
+
+    verify(accessRule).evaluate(REDEEMER);
+  }
+
+  @Test
+  public void addsMediaWhenAccessRuleAllows() {
+    givenAccessAllowed();
+    givenMediaAdded();
+
+    reward
+      .execute(REDEEMER, "redemption-1", "media-1", "song.mp3", "bob")
+      .join();
+
+    verify(mediaRPC).add(
+      new MediaRPC.AddMediaRequest("media-1", "song.mp3", "bob", "rec", "twitch")
+    );
+    verifyNoInteractions(chat, twitch);
+  }
+
+  @Test
+  public void deniesRedemptionWhenAccessRuleDenies() {
+    givenAccessDenied(SELECTED_REASON, RewardAccessDecision.EXCLUDED);
+    givenChatMessageSent();
+    givenRedemptionReturned();
+
+    reward
+      .execute(REDEEMER, "redemption-1", "media-1", "song.mp3", "bob")
+      .join();
+
+    verifyNoInteractions(mediaRPC);
+    verify(twitch).cancelRedemption(
+      "rec",
+      "rt",
+      "tw",
+      "r-1",
+      "redemption-1"
+    );
+    assertEquals(
+      "bob, награда недоступна: " + SELECTED_REASON + ". Баллы возвращены.",
+      captureChatMessage()
+    );
+  }
+
+  @Test
+  public void waitsForAccessRuleDecisionBeforeAddingMedia() {
+    var pending = new CompletableFuture<RewardAccessDecision>();
+    when(accessRule.evaluate(any())).thenReturn(pending);
+    givenMediaAdded();
+
+    var result = reward.execute(
+      REDEEMER,
+      "redemption-1",
+      "media-1",
+      "song.mp3",
+      "bob"
+    );
+
+    verifyNoInteractions(mediaRPC);
+    assertFalse(result.isDone());
+
+    pending.complete(RewardAccessDecision.allow(RewardAccessRuleData.Mode.ALL));
+
+    result.join();
+    verify(mediaRPC).add(
+      new MediaRPC.AddMediaRequest("media-1", "song.mp3", "bob", "rec", "twitch")
+    );
   }
 
   @Test

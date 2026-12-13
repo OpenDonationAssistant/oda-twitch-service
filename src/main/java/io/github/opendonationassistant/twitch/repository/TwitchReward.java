@@ -49,6 +49,42 @@ public class TwitchReward {
     return accessRule;
   }
 
+  public CompletableFuture<Void> execute(
+    RewardAccessRule.Redeemer redeemer,
+    @Nullable String redemptionId,
+    String mediaId,
+    String url,
+    String requester
+  ) {
+    return accessRule
+      .evaluate(redeemer)
+      .thenCompose(decision -> {
+        if (decision.allowed()) {
+          return addMedia(redemptionId, mediaId, url, requester);
+        }
+        logDenial(decision, requester);
+        return denyRedemption(redemptionId, requester, decision.reason());
+      });
+  }
+
+  private void logDenial(RewardAccessDecision decision, String requester) {
+    log.info(
+      "Denied reward redemption by access rule",
+      Map.of(
+        "recipientId",
+        data.recipientId(),
+        "rewardId",
+        data.id(),
+        "mode",
+        decision.mode().id(),
+        "deniedBy",
+        decision.deniedBy(),
+        "requester",
+        requester
+      )
+    );
+  }
+
   public CompletableFuture<Void> addMedia(
     @Nullable String redemptionId,
     String mediaId,

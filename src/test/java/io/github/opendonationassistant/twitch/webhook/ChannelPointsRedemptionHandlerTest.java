@@ -18,7 +18,6 @@ import io.github.opendonationassistant.integration.twitch.TwitchApiClient.DataWr
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.RoleMember;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.SendChatMessageResponse;
 import io.github.opendonationassistant.integration.twitch.TwitchClient;
-import io.github.opendonationassistant.twitch.repository.RewardAccessDecision;
 import io.github.opendonationassistant.twitch.repository.RewardAccessRule;
 import io.github.opendonationassistant.twitch.repository.RewardAccessRuleData;
 import io.github.opendonationassistant.twitch.repository.TwitchAccount;
@@ -189,12 +188,13 @@ public class ChannelPointsRedemptionHandlerTest {
   }
 
   @Test
-  public void addsMediaForMatchingReward() {
+  public void delegatesMatchingRedemptionToReward() {
     var reward = matchingReward();
 
     handler.handle(context(event("r-1", "song.mp3", "bob"))).join();
 
-    verify(reward).addMedia(
+    verify(reward).execute(
+      new RewardAccessRule.Redeemer("b-1", "u-1", "bob", "bob"),
       "redemption-1",
       mediaIdOf("message-1"),
       "song.mp3",
@@ -218,10 +218,10 @@ public class ChannelPointsRedemptionHandlerTest {
   }
 
   @Test
-  public void completesOnlyAfterMediaWorkCompletes() {
+  public void completesOnlyAfterRedemptionWorkCompletes() {
     var reward = matchingReward();
     var pending = new CompletableFuture<Void>();
-    when(reward.addMedia(any(), any(), any(), any())).thenReturn(pending);
+    when(reward.execute(any(), any(), any(), any(), any())).thenReturn(pending);
 
     var result = handler.handle(context(event("r-1", "song.mp3", "bob")));
 
@@ -239,7 +239,7 @@ public class ChannelPointsRedemptionHandlerTest {
 
     handler.handle(context(event("r-2", "song.mp3", "bob"))).join();
 
-    verify(reward, never()).addMedia(any(), any(), any(), any());
+    verify(reward, never()).execute(any(), any(), any(), any(), any());
     verify(reward, never()).accessRule();
   }
 
@@ -295,7 +295,8 @@ public class ChannelPointsRedemptionHandlerTest {
     handler.handle(context("message-1", event)).join();
 
     var captor = ArgumentCaptor.forClass(String.class);
-    verify(reward, times(2)).addMedia(
+    verify(reward, times(2)).execute(
+      any(),
       eq("redemption-1"),
       captor.capture(),
       eq("song.mp3"),
@@ -314,7 +315,8 @@ public class ChannelPointsRedemptionHandlerTest {
     handler.handle(context("message-2", event)).join();
 
     var captor = ArgumentCaptor.forClass(String.class);
-    verify(reward, times(2)).addMedia(
+    verify(reward, times(2)).execute(
+      any(),
       eq("redemption-1"),
       captor.capture(),
       eq("song.mp3"),
@@ -330,7 +332,8 @@ public class ChannelPointsRedemptionHandlerTest {
     handler.handle(context(null, event("r-1", "song.mp3", "bob"))).join();
 
     var captor = ArgumentCaptor.forClass(String.class);
-    verify(reward).addMedia(
+    verify(reward).execute(
+      any(),
       eq("redemption-1"),
       captor.capture(),
       eq("song.mp3"),
@@ -339,51 +342,6 @@ public class ChannelPointsRedemptionHandlerTest {
     assertEquals(
       captor.getValue(),
       UUID.fromString(captor.getValue()).toString()
-    );
-  }
-
-  @Test
-  public void evaluatesRewardAccessRuleForRedeemer() {
-    var accessRule = mock(RewardAccessRule.class);
-    when(accessRule.evaluate(any())).thenReturn(
-      CompletableFuture.completedFuture(
-        RewardAccessDecision.allow(RewardAccessRuleData.Mode.ALL)
-      )
-    );
-    var reward = mock(TwitchReward.class);
-    when(reward.data()).thenReturn(
-      new TwitchRewardData(
-        "r-1",
-        "rec",
-        "rt",
-        "widget",
-        "music",
-        RewardAccessRuleData.allowingAll()
-      )
-    );
-    when(reward.accessRule()).thenReturn(accessRule);
-    when(reward.addMedia(any(), any(), any(), any())).thenReturn(
-      CompletableFuture.completedFuture(null)
-    );
-    when(account.reward("music")).thenReturn(
-      CompletableFuture.completedFuture(Optional.of(reward))
-    );
-
-    handler
-      .handle(
-        context(
-          event("b-1", "u-1", "bob_login", "r-1", "song.mp3", "Bob Display")
-        )
-      )
-      .join();
-
-    verify(accessRule).evaluate(
-      new RewardAccessRule.Redeemer(
-        "b-1",
-        "u-1",
-        "bob_login",
-        "Bob Display"
-      )
     );
   }
 
@@ -480,25 +438,13 @@ public class ChannelPointsRedemptionHandlerTest {
     when(reward.data()).thenReturn(
       new TwitchRewardData("r-1", "rec", "rt", "widget", "music")
     );
-    var accessRule = allowingAccessRule();
-    when(reward.accessRule()).thenReturn(accessRule);
-    when(reward.addMedia(any(), any(), any(), any())).thenReturn(
+    when(reward.execute(any(), any(), any(), any(), any())).thenReturn(
       CompletableFuture.completedFuture(null)
     );
     when(account.reward("music")).thenReturn(
       CompletableFuture.completedFuture(Optional.of(reward))
     );
     return reward;
-  }
-
-  private static RewardAccessRule allowingAccessRule() {
-    var rule = mock(RewardAccessRule.class);
-    when(rule.evaluate(any())).thenReturn(
-      CompletableFuture.completedFuture(
-        RewardAccessDecision.allow(RewardAccessRuleData.Mode.ALL)
-      )
-    );
-    return rule;
   }
 
   private TwitchReward realReward(RewardAccessRuleData data) {

@@ -56,7 +56,7 @@ oda-twitch-service/
 | `MessageProcessor` | external (oda-rabbit-conf) | — | handlers | Routes commands to typed handlers |
 | `TwitchAccount` | domain object | twitch/repository | webhook, RewardAccessRule | Account aggregate; `chat()` returns `TwitchChat` |
 | `TwitchChat` | domain object | twitch/repository | TwitchAccount, TwitchReward | Account-bound wrapper over `TwitchClient.sendChatMessage` |
-| `TwitchReward` | domain object | twitch/repository | ChannelPointsRedemptionHandler | Reward operations; `account()`, `accessRule()`, `addMedia` |
+| `TwitchReward` | domain object | twitch/repository | ChannelPointsRedemptionHandler | Reward operations; `execute` (access rule + `addMedia`/deny), `account()`, `accessRule()`, `addMedia` |
 | `TwitchAccountRepository` | `@Singleton` | twitch/repository | many | Account persistence facade |
 | `TwitchWebhookRepository` | `@Singleton` | twitch/repository | SubscribeEventsHandler | Webhook subscription persistence |
 | `TwitchRewardDataRepository` | Micronaut Data | twitch/repository | TwitchAccount, ConfigListener | Reward row persistence |
@@ -100,8 +100,9 @@ as its default, backfills rows that were NULL and makes it `NOT NULL`, so
 `TwitchRewardData.allowRule` is never null. `mode` is `all` (allow everyone) or `selected`:
 `selected` denies a viewer listed in `excludedUsers` before any role lookup, then allows a viewer
 who holds one role of `roles` or whose nickname is in `users`; empty `roles` and `users` deny
-everyone and unknown role ids never match. `TwitchAccount` builds the row's `RewardAccessRule`
-(exposed as `TwitchReward.accessRule()`); its `evaluate` resolves `broadcaster` from the EventSub ids
+everyone and unknown role ids never match. `TwitchAccount` builds the row's `RewardAccessRule`;
+`TwitchReward.execute` evaluates it for the redeemer and calls `addMedia` only when allowed.
+`evaluate` resolves `broadcaster` from the EventSub ids
 and `moderator`/`vip`/`subscriber` through Helix (`moderation:read`, `channel:read:vips`,
 `channel:read:subscriptions`; a missing scope counts as "role not held"). A denied redemption is
 cancelled with `CANCELED`, never reaches the media service, and the viewer gets a Russian chat
