@@ -16,6 +16,7 @@ import static org.mockito.Mockito.when;
 import io.github.opendonationassistant.integration.media.MediaRPC;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.DataWrapper;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.SendChatMessageResponse;
+import io.github.opendonationassistant.integration.twitch.TwitchClient;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -34,18 +35,22 @@ public class TwitchRewardTest {
   );
 
   private MediaRPC mediaRPC;
-  private TwitchReward.Messaging messaging;
-  private TwitchReward.RedemptionRefund refund;
+  private TwitchAccount account;
+  private TwitchChat chat;
+  private TwitchClient twitch;
   private RewardAccessRule accessRule;
   private TwitchReward reward;
 
   @BeforeEach
   public void setUp() {
     mediaRPC = mock(MediaRPC.class);
-    messaging = mock(TwitchReward.Messaging.class);
-    refund = mock(TwitchReward.RedemptionRefund.class);
+    account = mock(TwitchAccount.class);
+    chat = mock(TwitchChat.class);
+    twitch = mock(TwitchClient.class);
+    when(account.chat()).thenReturn(chat);
+    when(account.twitchId()).thenReturn("tw");
     accessRule = mock(RewardAccessRule.class);
-    reward = new TwitchReward(DATA, mediaRPC, messaging, refund, accessRule);
+    reward = new TwitchReward(DATA, mediaRPC, account, twitch, accessRule);
   }
 
   private void givenMediaAdded() {
@@ -71,7 +76,7 @@ public class TwitchRewardTest {
   }
 
   private void givenChatMessageSent() {
-    when(messaging.send(any())).thenReturn(
+    when(chat.send(any())).thenReturn(
       CompletableFuture.completedFuture(
         new DataWrapper<List<SendChatMessageResponse>>(
           List.of(new SendChatMessageResponse("m-1", true)),
@@ -84,7 +89,7 @@ public class TwitchRewardTest {
   }
 
   private void givenRedemptionReturned() {
-    when(refund.cancel(any())).thenReturn(
+    when(twitch.cancelRedemption(any(), any(), any(), any(), any())).thenReturn(
       CompletableFuture.<Void>completedFuture(null)
     );
   }
@@ -103,15 +108,17 @@ public class TwitchRewardTest {
     verify(mediaRPC).add(
       new MediaRPC.AddMediaRequest("media-1", "song.mp3", "bob", "rec", "twitch")
     );
-    verifyNoInteractions(messaging, refund);
+    verifyNoInteractions(chat, twitch);
   }
 
   @Test
-  public void refundsBeforeNotifyingChat() {
+  public void cancelsRedemptionBeforeNotifyingChat() {
     givenMediaFailed("boom");
     givenChatMessageSent();
-    var pendingRefund = new CompletableFuture<Void>();
-    when(refund.cancel(any())).thenReturn(pendingRefund);
+    var pendingCancellation = new CompletableFuture<Void>();
+    when(
+      twitch.cancelRedemption(any(), any(), any(), any(), any())
+    ).thenReturn(pendingCancellation);
 
     var result = reward.addMedia(
       "redemption-1",
@@ -120,11 +127,17 @@ public class TwitchRewardTest {
       "bob"
     );
 
-    verify(refund).cancel("redemption-1");
-    verify(messaging, never()).send(any());
+    verify(twitch).cancelRedemption(
+      "rec",
+      "rt",
+      "tw",
+      "r-1",
+      "redemption-1"
+    );
+    verify(chat, never()).send(any());
     assertFalse(result.isDone());
 
-    pendingRefund.complete(null);
+    pendingCancellation.complete(null);
 
     assertEquals("Не удалось добавить медиа: boom", captureChatMessage());
     assertTrue(result.isDone());
@@ -143,7 +156,13 @@ public class TwitchRewardTest {
     );
 
     assertEquals("Не удалось добавить медиа: boom", captureChatMessage());
-    verify(refund).cancel("redemption-1");
+    verify(twitch).cancelRedemption(
+      "rec",
+      "rt",
+      "tw",
+      "r-1",
+      "redemption-1"
+    );
   }
 
   @Test
@@ -159,7 +178,13 @@ public class TwitchRewardTest {
     );
 
     assertEquals("Не удалось добавить медиа: boom", captureChatMessage());
-    verify(refund).cancel("redemption-1");
+    verify(twitch).cancelRedemption(
+      "rec",
+      "rt",
+      "tw",
+      "r-1",
+      "redemption-1"
+    );
   }
 
   @Test
@@ -174,7 +199,13 @@ public class TwitchRewardTest {
       "Не удалось добавить медиа: Слишком длинное видео",
       captureChatMessage()
     );
-    verify(refund).cancel("redemption-1");
+    verify(twitch).cancelRedemption(
+      "rec",
+      "rt",
+      "tw",
+      "r-1",
+      "redemption-1"
+    );
   }
 
   @Test
@@ -183,13 +214,13 @@ public class TwitchRewardTest {
 
     reward.addMedia("redemption-1", "media-1", "song.mp3", "bob").join();
 
-    verifyNoInteractions(messaging, refund);
+    verifyNoInteractions(chat, twitch);
   }
 
   @Test
   public void returnsRedemptionEvenWhenChatMessageFails() {
     givenMediaFailed("boom");
-    when(messaging.send(any())).thenReturn(
+    when(chat.send(any())).thenReturn(
       CompletableFuture.failedFuture(new RuntimeException("chat is down"))
     );
     givenRedemptionReturned();
@@ -200,20 +231,26 @@ public class TwitchRewardTest {
         .join()
     );
 
-    verify(refund).cancel("redemption-1");
+    verify(twitch).cancelRedemption(
+      "rec",
+      "rt",
+      "tw",
+      "r-1",
+      "redemption-1"
+    );
   }
 
   @Test
   public void completesWithoutWaitingForChatMessage() {
     givenMediaFailed("boom");
-    when(messaging.send(any())).thenReturn(new CompletableFuture<>());
+    when(chat.send(any())).thenReturn(new CompletableFuture<>());
     givenRedemptionReturned();
 
     assertTimeoutPreemptively(Duration.ofSeconds(1), () ->
       reward.addMedia("redemption-1", "media-1", "song.mp3", "bob").join()
     );
 
-    verify(messaging).send(any());
+    verify(chat).send(any());
   }
 
   @Test
@@ -223,15 +260,15 @@ public class TwitchRewardTest {
 
     reward.addMedia(null, "media-1", "song.mp3", "bob").join();
 
-    verify(messaging).send(any());
-    verifyNoInteractions(refund);
+    verify(chat).send(any());
+    verifyNoInteractions(twitch);
   }
 
   @Test
-  public void doesNotFailWhenRefundThrows() {
+  public void doesNotFailWhenCancellationThrows() {
     givenMediaFailed("boom");
     givenChatMessageSent();
-    when(refund.cancel(any())).thenReturn(
+    when(twitch.cancelRedemption(any(), any(), any(), any(), any())).thenReturn(
       CompletableFuture.failedFuture(new RuntimeException("twitch is down"))
     );
 
@@ -241,7 +278,7 @@ public class TwitchRewardTest {
         .join()
     );
 
-    verify(messaging).send(any());
+    verify(chat).send(any());
   }
 
   @Test
@@ -274,7 +311,7 @@ public class TwitchRewardTest {
 
   private String captureChatMessage() {
     var captor = ArgumentCaptor.forClass(String.class);
-    verify(messaging).send(captor.capture());
+    verify(chat).send(captor.capture());
     return captor.getValue();
   }
 }

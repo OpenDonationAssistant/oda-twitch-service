@@ -22,6 +22,7 @@ import io.github.opendonationassistant.twitch.repository.RewardAccessDecision;
 import io.github.opendonationassistant.twitch.repository.RewardAccessRule;
 import io.github.opendonationassistant.twitch.repository.RewardAccessRuleData;
 import io.github.opendonationassistant.twitch.repository.TwitchAccount;
+import io.github.opendonationassistant.twitch.repository.TwitchChat;
 import io.github.opendonationassistant.twitch.repository.TwitchReward;
 import io.github.opendonationassistant.twitch.repository.TwitchRewardData;
 import java.nio.charset.StandardCharsets;
@@ -42,8 +43,7 @@ public class ChannelPointsRedemptionHandlerTest {
   private TwitchAccount account;
   private TwitchClient twitch;
   private MediaRPC mediaRPC;
-  private TwitchReward.Messaging messaging;
-  private TwitchReward.RedemptionRefund refund;
+  private TwitchChat chat;
   private ChannelPointsRedemptionHandler handler;
 
   @BeforeEach
@@ -51,8 +51,8 @@ public class ChannelPointsRedemptionHandlerTest {
     account = mock(TwitchAccount.class);
     twitch = mock(TwitchClient.class);
     mediaRPC = mock(MediaRPC.class);
-    messaging = mock(TwitchReward.Messaging.class);
-    refund = mock(TwitchReward.RedemptionRefund.class);
+    chat = mock(TwitchChat.class);
+    when(account.chat()).thenReturn(chat);
     handler = new ChannelPointsRedemptionHandler();
     when(account.recipientId()).thenReturn("rec");
     when(account.refreshTokenId()).thenReturn("rt");
@@ -62,7 +62,7 @@ public class ChannelPointsRedemptionHandlerTest {
         new MediaRPC.AddMediaResponse("media-1", "ok")
       )
     );
-    when(messaging.send(any())).thenReturn(
+    when(chat.send(any())).thenReturn(
       CompletableFuture.completedFuture(
         new DataWrapper<List<SendChatMessageResponse>>(
           List.of(new SendChatMessageResponse("m-1", true)),
@@ -72,7 +72,7 @@ public class ChannelPointsRedemptionHandlerTest {
         )
       )
     );
-    when(refund.cancel(any())).thenReturn(
+    when(twitch.cancelRedemption(any(), any(), any(), any(), any())).thenReturn(
       CompletableFuture.<Void>completedFuture(null)
     );
   }
@@ -405,7 +405,7 @@ public class ChannelPointsRedemptionHandlerTest {
         "twitch"
       )
     );
-    verifyNoInteractions(messaging, refund);
+    verifyNoInteractions(chat, twitch);
   }
 
   @Test
@@ -425,7 +425,13 @@ public class ChannelPointsRedemptionHandlerTest {
     handler.handle(context(event("r-1", "song.mp3", "bob"))).join();
 
     verifyNoInteractions(mediaRPC);
-    verify(refund).cancel("redemption-1");
+    verify(twitch).cancelRedemption(
+      "rec",
+      "rt",
+      "b-1",
+      "r-1",
+      "redemption-1"
+    );
     assertEquals(
       "bob, награда недоступна: этот заказ доступен не всем зрителям. Баллы возвращены.",
       captureChatMessage()
@@ -459,7 +465,13 @@ public class ChannelPointsRedemptionHandlerTest {
     handler.handle(context(event("r-1", "song.mp3", "bob"))).join();
 
     verifyNoInteractions(mediaRPC);
-    verify(refund).cancel("redemption-1");
+    verify(twitch).cancelRedemption(
+      "rec",
+      "rt",
+      "b-1",
+      "r-1",
+      "redemption-1"
+    );
     assertTrue(captureChatMessage().contains(SELECTED_REASON));
   }
 
@@ -493,15 +505,15 @@ public class ChannelPointsRedemptionHandlerTest {
     return new TwitchReward(
       new TwitchRewardData("r-1", "rec", "rt", "widget", "music", data),
       mediaRPC,
-      messaging,
-      refund,
+      account,
+      twitch,
       new RewardAccessRule(data, account, twitch)
     );
   }
 
   private String captureChatMessage() {
     var captor = ArgumentCaptor.forClass(String.class);
-    verify(messaging).send(captor.capture());
+    verify(chat).send(captor.capture());
     return captor.getValue();
   }
 

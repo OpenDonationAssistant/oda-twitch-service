@@ -1,6 +1,7 @@
 package io.github.opendonationassistant.twitch.repository;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -98,7 +99,7 @@ public class TwitchAccountTest {
   }
 
   @Test
-  public void sendsChatMessageWithAccountCredentials() {
+  public void chatSendsMessageWithAccountCredentials() {
     when(twitch.sendChatMessage(any(), any(), any())).thenReturn(
       CompletableFuture.completedFuture(
         new DataWrapper<List<SendChatMessageResponse>>(
@@ -110,31 +111,13 @@ public class TwitchAccountTest {
       )
     );
 
-    account.sendMessage("hello").join();
+    account.chat().send("hello").join();
 
     var captor = ArgumentCaptor.forClass(SendChatMessageRequest.class);
     verify(twitch).sendChatMessage(eq("rec"), eq("rt"), captor.capture());
     assertEquals("tw", captor.getValue().broadcasterId());
     assertEquals("tw", captor.getValue().senderId());
     assertEquals("hello", captor.getValue().message());
-  }
-
-  @Test
-  public void cancelsRedemptionWithAccountCredentials() {
-    when(
-      twitch.updateRedemptionStatus(any(), any(), any(), any(), any(), any())
-    ).thenReturn(CompletableFuture.<Void>completedFuture(null));
-
-    account.cancelRedemption("r-1", "redemption-1").join();
-
-    verify(twitch).updateRedemptionStatus(
-      "rec",
-      "rt",
-      "tw",
-      "r-1",
-      "redemption-1",
-      "CANCELED"
-    );
   }
 
   @Test
@@ -155,9 +138,9 @@ public class TwitchAccountTest {
         )
       )
     );
-    when(
-      twitch.updateRedemptionStatus(any(), any(), any(), any(), any(), any())
-    ).thenReturn(CompletableFuture.<Void>completedFuture(null));
+    when(twitch.cancelRedemption(any(), any(), any(), any(), any())).thenReturn(
+      CompletableFuture.<Void>completedFuture(null)
+    );
 
     account
       .reward("music")
@@ -169,13 +152,12 @@ public class TwitchAccountTest {
     var captor = ArgumentCaptor.forClass(SendChatMessageRequest.class);
     verify(twitch).sendChatMessage(eq("rec"), eq("rt"), captor.capture());
     assertEquals("Не удалось добавить медиа: boom", captor.getValue().message());
-    verify(twitch).updateRedemptionStatus(
+    verify(twitch).cancelRedemption(
       "rec",
       "rt",
       "tw",
       "r-1",
-      "redemption-1",
-      "CANCELED"
+      "redemption-1"
     );
   }
 }

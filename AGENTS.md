@@ -54,6 +54,9 @@ oda-twitch-service/
 | `CommandListener` | `@RabbitListener` | twitch/listener | — | Consumes `twitch.command` queue |
 | `ConfigListener` | `@RabbitListener` | twitch/listener | — | Consumes `twitch.config`, syncs rewards |
 | `MessageProcessor` | external (oda-rabbit-conf) | — | handlers | Routes commands to typed handlers |
+| `TwitchAccount` | domain object | twitch/repository | webhook, RewardAccessRule | Account aggregate; `chat()` returns `TwitchChat` |
+| `TwitchChat` | domain object | twitch/repository | TwitchAccount, TwitchReward | Account-bound wrapper over `TwitchClient.sendChatMessage` |
+| `TwitchReward` | domain object | twitch/repository | ChannelPointsRedemptionHandler | Reward operations; `account()`, `accessRule()`, `addMedia` |
 | `TwitchAccountRepository` | `@Singleton` | twitch/repository | many | Account persistence facade |
 | `TwitchWebhookRepository` | `@Singleton` | twitch/repository | SubscribeEventsHandler | Webhook subscription persistence |
 | `TwitchRewardDataRepository` | Micronaut Data | twitch/repository | TwitchAccount, ConfigListener | Reward row persistence |
@@ -84,7 +87,7 @@ oda-twitch-service/
 - Native-image-first: `-Dpackaging=native-image` produces `target/oda-twitch-service` binary; Dockerfile has no JRE fallback.
 - AOT configs deliberately disable JWKS build-time fetch (`micronaut.security.jwks.enabled=false`).
 - Rabbit listeners each run on dedicated single-thread executors (`command-listener`, `config-listener`).
-- Redemption processing is fully asynchronous: account/reward queries and the `media.add` Rabbit RPC return `CompletableFuture`s; the redemption is refunded before the failure chat is dispatched, and the chat is not joined into the request path.
+- Redemption processing is fully asynchronous: account/reward queries and the `media.add` Rabbit RPC return `CompletableFuture`s; the redemption is cancelled through `TwitchClient.cancelRedemption` before the failure chat is dispatched, and the chat is not joined into the request path.
 
 ### Media reward access rule
 

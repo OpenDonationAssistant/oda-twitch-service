@@ -2,9 +2,7 @@ package io.github.opendonationassistant.twitch.repository;
 
 import io.github.opendonationassistant.commons.logging.ODALogger;
 import io.github.opendonationassistant.integration.media.MediaRPC;
-import io.github.opendonationassistant.integration.twitch.TwitchApiClient.DataWrapper;
-import io.github.opendonationassistant.integration.twitch.TwitchApiClient.SendChatMessageResponse;
-import java.util.List;
+import io.github.opendonationassistant.integration.twitch.TwitchClient;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -18,43 +16,33 @@ public class TwitchReward {
   private static final int MAX_CHAT_MESSAGE_LENGTH = 500;
   private static final String UNKNOWN_FAILURE = "неизвестная ошибка";
 
-  /** Sends a chat message as the linked account. */
-  @FunctionalInterface
-  public interface Messaging {
-    CompletableFuture<DataWrapper<List<SendChatMessageResponse>>> send(
-      String content
-    );
-  }
-
-  /** Cancels (refunds) a redemption of this reward. */
-  @FunctionalInterface
-  public interface RedemptionRefund {
-    CompletableFuture<Void> cancel(String redemptionId);
-  }
-
   private final ODALogger log = new ODALogger(this);
   private final TwitchRewardData data;
   private final MediaRPC mediaRPC;
-  private final Messaging messaging;
-  private final RedemptionRefund refund;
+  private final TwitchAccount account;
+  private final TwitchClient twitch;
   private final RewardAccessRule accessRule;
 
   public TwitchReward(
     TwitchRewardData data,
     MediaRPC mediaRPC,
-    Messaging messaging,
-    RedemptionRefund refund,
+    TwitchAccount account,
+    TwitchClient twitch,
     RewardAccessRule accessRule
   ) {
     this.data = data;
     this.mediaRPC = mediaRPC;
-    this.messaging = messaging;
-    this.refund = refund;
+    this.account = account;
+    this.twitch = twitch;
     this.accessRule = accessRule;
   }
 
   public TwitchRewardData data() {
     return data;
+  }
+
+  public TwitchAccount account() {
+    return account;
   }
 
   public RewardAccessRule accessRule() {
@@ -191,7 +179,8 @@ public class TwitchReward {
     String logMessage
   ) {
     try {
-      return messaging
+      return account
+        .chat()
         .send(content)
         .thenAccept(response -> {
           if (response != null && response.error() != null) {
@@ -234,7 +223,13 @@ public class TwitchReward {
     }
     final CompletableFuture<Void> cancellation;
     try {
-      cancellation = refund.cancel(redemptionId);
+      cancellation = twitch.cancelRedemption(
+        data.recipientId(),
+        data.refreshTokenId(),
+        account.twitchId(),
+        data.id(),
+        redemptionId
+      );
     } catch (RuntimeException e) {
       log.error(
         "Failed to return reward redemption: recipientId=" +
@@ -246,14 +241,19 @@ public class TwitchReward {
       return CompletableFuture.completedFuture(null);
     }
     return cancellation
-      .thenAccept(ignored -> log.info(returnLogMessage, Map.of(
-        "recipientId",
-        data.recipientId(),
-        "rewardId",
-        data.id(),
-        "redemptionId",
-        redemptionId
-      )))
+      .thenAccept(ignored ->
+        log.info(
+          returnLogMessage,
+          Map.of(
+            "recipientId",
+            data.recipientId(),
+            "rewardId",
+            data.id(),
+            "redemptionId",
+            redemptionId
+          )
+        )
+      )
       .exceptionally(failure -> {
         log.error(
           "Failed to return reward redemption: recipientId=" +
@@ -298,7 +298,10 @@ public class TwitchReward {
 
   private static String denialChatMessage(String requester, String reason) {
     var message =
-      requester.strip() + ", награда недоступна: " + reason + ". Баллы возвращены.";
+      requester.strip() +
+      ", награда недоступна: " +
+      reason +
+      ". Баллы возвращены.";
     return message.length() <= MAX_CHAT_MESSAGE_LENGTH
       ? message
       : message.substring(0, MAX_CHAT_MESSAGE_LENGTH);

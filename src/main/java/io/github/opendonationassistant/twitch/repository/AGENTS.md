@@ -10,6 +10,7 @@ Micronaut Data JDBC persistence for Twitch accounts, EventSub webhook subscripti
 |------|----------|
 | Account persistence | `TwitchAccountData` + `TwitchAccountDataRepository` |
 | Linked account domain object | `TwitchAccount` (returned as `CompletableFuture<Optional<TwitchAccount>>` by `TwitchAccountRepository.findByTwitchId`) |
+| Chat messages | `TwitchChat`, obtained from `TwitchAccount.chat()` |
 | Webhook subscriptions | `TwitchWebhook` + `TwitchWebhookRepository` |
 | Custom rewards | `TwitchRewardData` + `TwitchRewardDataRepository` + `TwitchReward` |
 | Reward access rule | `RewardAccessRuleData` (row JSON) + `RewardAccessRule` (`evaluate`) |
@@ -25,8 +26,9 @@ Micronaut Data JDBC persistence for Twitch accounts, EventSub webhook subscripti
 - Do NOT add columns without a matching Flyway migration.
 
 ## NOTES
-- `TwitchAccount` is the account aggregate: it owns the account's chat/refund calls and resolves its linked reward asynchronously via `reward(type)` (`CompletableFuture<Optional<TwitchReward>>`). It constructs `TwitchReward` with the account-bound `Messaging` and `RedemptionRefund` functions and with a `RewardAccessRule` built from the row's `allowRule`, so the reward never looks the account up again.
-- `TwitchReward` is a domain object, not a row wrapper: `addMedia` returns a future for the asynchronous `media.add` RPC. On failure it cancels the redemption first through its `RedemptionRefund` function (`CANCELED`, returns channel points) and only then dispatches the failure reason through its non-blocking `Messaging` function; the chat is never joined into the returned future. Its `accessRule()` returns the `RewardAccessRule` callers evaluate.
+- `TwitchAccount` is the account aggregate: it exposes the account-bound `TwitchChat` via `chat()` and resolves its linked reward asynchronously via `reward(type)` (`CompletableFuture<Optional<TwitchReward>>`). It constructs `TwitchReward` with itself as the parent account, the `TwitchClient` and a `RewardAccessRule` built from the row's `allowRule`, so the reward never looks the account up again.
+- `TwitchChat` is the domain wrapper around `TwitchClient` chat calls: messages are sent as the linked account in its own channel, so callers only pass the content to `send`.
+- `TwitchReward` is a domain object, not a row wrapper: `addMedia` returns a future for the asynchronous `media.add` RPC. On failure it cancels the redemption first through `TwitchClient.cancelRedemption` (`CANCELED`, returns channel points) and only then dispatches the failure reason through `account().chat()` without joining the chat future. Its `account()` returns the linked `TwitchAccount`; `accessRule()` returns the `RewardAccessRule` callers evaluate.
 - `TwitchRewardDataRepository` is used directly by `TwitchAccount` (lookup by recipient + type) and `ConfigListener` (create, and rule update on the recipient + type row); reward objects are created by `TwitchAccount`.
 - Known TODO: `TwitchAccountRepository.create` saves without checking for duplicate accounts.
 - `TwitchAccountData` maps to table `accounts`; `twitch_id` is the `@Id`.

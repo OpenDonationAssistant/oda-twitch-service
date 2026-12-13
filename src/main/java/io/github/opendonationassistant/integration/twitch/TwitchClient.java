@@ -35,6 +35,8 @@ import org.zalando.problem.Status;
 @Singleton
 public class TwitchClient {
 
+  private static final String CANCELED_REDEMPTION_STATUS = "CANCELED";
+
   private final TwitchApiClient api;
   private final TwitchIdClient id;
   private final String clientId;
@@ -314,6 +316,23 @@ public class TwitchClient {
         redemptionId,
         new UpdateRedemptionStatusRequest(status)
       )
+    );
+  }
+
+  public CompletableFuture<Void> cancelRedemption(
+    String recipientId,
+    String refreshTokenId,
+    String broadcasterId,
+    String rewardId,
+    String redemptionId
+  ) {
+    return updateRedemptionStatus(
+      recipientId,
+      refreshTokenId,
+      broadcasterId,
+      rewardId,
+      redemptionId,
+      CANCELED_REDEMPTION_STATUS
     );
   }
 
