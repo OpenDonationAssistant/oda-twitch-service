@@ -27,7 +27,7 @@
     <sonar.dynamicAnalysis>reuseReports</sonar.dynamicAnalysis>
     <sonar.jacoco.reportPath>${project.basedir}/target/jacoco.exec</sonar.jacoco.reportPath>
     <sonar.language>java</sonar.language>
-    <oda.version>0.12.251</oda.version>
+    <oda.version>0.12.254</oda.version>
   </properties>
 
   <repositories>
@@ -52,6 +52,10 @@
       <groupId>io.micronaut.rabbitmq</groupId>
       <artifactId>micronaut-rabbitmq</artifactId>
       <version>5.1.1-fork.1</version>
+    </dependency>
+    <dependency>
+      <groupId>io.micronaut.validation</groupId>
+      <artifactId>micronaut-validation</artifactId>
     </dependency>
     <dependency>
       <groupId>io.micronaut</groupId>
@@ -220,6 +224,11 @@
               <groupId>io.micronaut</groupId>
               <artifactId>micronaut-http-validation</artifactId>
               <version>${micronaut.core.version}</version>
+            </path>
+            <path>
+              <groupId>io.micronaut.validation</groupId>
+              <artifactId>micronaut-validation-processor</artifactId>
+              <version>${micronaut.validation.version}</version>
             </path>
             <path>
               <groupId>io.micronaut.openapi</groupId>

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import io.github.opendonationassistant.events.twitch.TwitchFollowersRPC;
 import io.github.opendonationassistant.integration.twitch.TwitchClient;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
@@ -15,8 +16,8 @@ public class FollowersCountHandlerTest {
   private TwitchClient twitch = mock(TwitchClient.class);
   private FollowersCountHandler handler = new FollowersCountHandler(twitch);
 
-  private static FollowersCountHandler.FollowersCountRequest request() {
-    return new FollowersCountHandler.FollowersCountRequest(
+  private static TwitchFollowersRPC.FollowersCountRequest request() {
+    return new TwitchFollowersRPC.FollowersCountRequest(
       "rec",
       "rt-1",
       "tw-1"

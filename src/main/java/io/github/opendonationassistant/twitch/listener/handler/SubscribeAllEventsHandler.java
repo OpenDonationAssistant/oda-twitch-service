@@ -2,23 +2,25 @@ package io.github.opendonationassistant.twitch.listener.handler;
 
 import io.github.opendonationassistant.commons.logging.ODALogger;
 import io.github.opendonationassistant.events.AbstractMessageHandler;
+import io.github.opendonationassistant.events.twitch.TwitchCommand;
 import io.github.opendonationassistant.integration.twitch.TwitchIdClient;
 import io.github.opendonationassistant.rabbit.RabbitClient;
-import io.github.opendonationassistant.twitch.listener.handler.SubscribeEventsHandler.SubcribeTwitchEventsCommand;
 import io.github.opendonationassistant.twitch.repository.TwitchAccount;
 import io.github.opendonationassistant.twitch.repository.TwitchAccountRepository;
 import io.micronaut.context.annotation.Value;
 import io.micronaut.serde.ObjectMapper;
-import io.micronaut.serde.annotation.Serdeable;
+import io.micronaut.validation.Validated;
 import jakarta.inject.Named;
 import jakarta.inject.Singleton;
+import jakarta.validation.Valid;
 import java.io.IOException;
 import java.util.Map;
 
 @Singleton
+@Validated
 public class SubscribeAllEventsHandler
   extends AbstractMessageHandler<
-    SubscribeAllEventsHandler.SubscribeAllTwitchEventsCommand
+    TwitchCommand.SubscribeAllTwitchEventsCommand
   > {
 
   private ODALogger log = new ODALogger(this);
@@ -69,7 +71,7 @@ public class SubscribeAllEventsHandler
   }
 
   @Override
-  public void handle(SubscribeAllTwitchEventsCommand message)
+  public void handle(@Valid TwitchCommand.SubscribeAllTwitchEventsCommand message)
     throws IOException {
     var appToken = twitchIdClient
       .getToken(
@@ -91,7 +93,7 @@ public class SubscribeAllEventsHandler
       id ->
         events.forEach(event -> {
           rabbit.sendCommand(
-            new SubcribeTwitchEventsCommand(
+            new TwitchCommand.SubcribeTwitchEventsCommand(
               appToken,
               message.recipientId(),
               id,
@@ -107,10 +109,4 @@ public class SubscribeAllEventsHandler
         )
     );
   }
-
-  @Serdeable
-  public static record SubscribeAllTwitchEventsCommand(
-    String recipientId,
-    String refreshTokenId
-  ) {}
 }

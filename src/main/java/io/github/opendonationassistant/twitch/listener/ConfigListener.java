@@ -4,6 +4,8 @@ import com.fasterxml.uuid.Generators;
 import com.fasterxml.uuid.impl.TimeBasedEpochGenerator;
 import io.github.opendonationassistant.commons.logging.ODALogger;
 import io.github.opendonationassistant.events.AbstractMessageHandler;
+import io.github.opendonationassistant.events.widget.Widget.WidgetProperty;
+import io.github.opendonationassistant.events.widget.WidgetChangedEvent;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.UpdateCustomRewardRequest;
 import io.github.opendonationassistant.integration.twitch.TwitchClient;
@@ -16,8 +18,9 @@ import io.github.opendonationassistant.twitch.repository.TwitchRewardDataReposit
 import io.micronaut.rabbitmq.annotation.Queue;
 import io.micronaut.rabbitmq.annotation.RabbitListener;
 import io.micronaut.serde.ObjectMapper;
-import io.micronaut.serde.annotation.Serdeable;
+import io.micronaut.validation.Validated;
 import jakarta.inject.Inject;
+import jakarta.validation.Valid;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
@@ -26,8 +29,8 @@ import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 @RabbitListener(executor = "config-listener")
-public class ConfigListener
-  extends AbstractMessageHandler<ConfigListener.WidgetChangedEvent> {
+@Validated
+public class ConfigListener extends AbstractMessageHandler<WidgetChangedEvent> {
 
   private ODALogger log = new ODALogger(this);
 
@@ -60,38 +63,25 @@ public class ConfigListener
   }
 
   @Queue(QUEUE_NAME)
-  public void handle(WidgetChangedEvent event) throws IOException {
+  public void handle(@Valid WidgetChangedEvent event) throws IOException {
     if (!"updated".equals(event.type())) {
       return;
     }
 
     var widget = event.widget();
-    if (widget == null) {
-      return;
-    }
     if (!WIDGET_TYPE.equals(widget.type())) {
       return;
     }
 
-    var widgetId = widget.id();
-    if (widgetId == null) {
-      return;
-    }
-
-    var config = widget.config();
-    if (config == null) {
-      return;
-    }
-
-    var properties = config.properties();
-    if (properties == null) {
-      return;
-    }
-
-    Optional.ofNullable(widget.ownerId())
-      .flatMap(accountRepository::findByRecipientId)
+    accountRepository
+      .findByRecipientId(widget.ownerId())
       .ifPresent(account ->
-        processSystem(widgetId, properties, "twitch", account)
+        processSystem(
+          widget.id(),
+          widget.config().properties(),
+          "twitch",
+          account
+        )
       );
   }
 
@@ -347,34 +337,4 @@ public class ConfigListener
       .map(v -> ((Number) v).intValue())
       .orElse(null);
   }
-
-  @Serdeable
-  public static record WidgetChangedEvent(
-    String type,
-    Widget widget,
-    String source,
-    @Nullable String originId
-  ) {}
-
-  @Serdeable
-  public static record Widget(
-    String id,
-    String type,
-    Integer sortOrder,
-    String name,
-    Boolean enabled,
-    String ownerId,
-    WidgetConfig config
-  ) {}
-
-  @Serdeable
-  public static record WidgetConfig(List<WidgetProperty> properties) {}
-
-  @Serdeable
-  public static record WidgetProperty(
-    String name,
-    @Nullable String displayName,
-    @Nullable String type,
-    @Nullable Object value
-  ) {}
 }

@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.github.opendonationassistant.events.twitch.TwitchFacade;
+import io.github.opendonationassistant.events.twitch.events.TwitchChannelRaidEvent;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -69,11 +70,11 @@ public class ChannelRaidHandlerTest {
     assertEquals(0, captured.viewerCount());
   }
 
-  private ChannelRaidHandler.TwitchChannelRaidEvent capturedEvent() {
+  private TwitchChannelRaidEvent capturedEvent() {
     var captor = ArgumentCaptor.forClass(Object.class);
     verify(facade).sendEvent(captor.capture());
     return assertInstanceOf(
-      ChannelRaidHandler.TwitchChannelRaidEvent.class,
+      TwitchChannelRaidEvent.class,
       captor.getValue()
     );
   }

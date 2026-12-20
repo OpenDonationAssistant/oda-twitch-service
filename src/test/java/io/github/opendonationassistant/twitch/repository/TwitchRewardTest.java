@@ -13,6 +13,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import io.github.opendonationassistant.events.media.MediaRPC.AddMediaRequest;
+import io.github.opendonationassistant.events.media.MediaRPC.AddMediaResponse;
 import io.github.opendonationassistant.integration.media.MediaRPC;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.DataWrapper;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.SendChatMessageResponse;
@@ -60,7 +62,7 @@ public class TwitchRewardTest {
   private void givenMediaAdded() {
     when(mediaRPC.add(any())).thenReturn(
       CompletableFuture.completedFuture(
-        new MediaRPC.AddMediaResponse("media-1", "ok")
+        new AddMediaResponse("media-1", "ok")
       )
     );
   }
@@ -74,7 +76,7 @@ public class TwitchRewardTest {
   private void givenMediaRejected(String message) {
     when(mediaRPC.add(any())).thenReturn(
       CompletableFuture.completedFuture(
-        new MediaRPC.AddMediaResponse(null, message)
+        new AddMediaResponse(null, message)
       )
     );
   }
@@ -145,7 +147,7 @@ public class TwitchRewardTest {
       .join();
 
     verify(mediaRPC).add(
-      new MediaRPC.AddMediaRequest(
+      new AddMediaRequest(
         "media-1",
         "song.mp3",
         "bob",
@@ -195,7 +197,7 @@ public class TwitchRewardTest {
 
     result.join();
     verify(mediaRPC).add(
-      new MediaRPC.AddMediaRequest(
+      new AddMediaRequest(
         "media-1",
         "song.mp3",
         "bob",
@@ -212,7 +214,7 @@ public class TwitchRewardTest {
     reward.addMedia("redemption-1", "media-1", "song.mp3", "bob").join();
 
     verify(mediaRPC).add(
-      new MediaRPC.AddMediaRequest(
+      new AddMediaRequest(
         "media-1",
         "song.mp3",
         "bob",

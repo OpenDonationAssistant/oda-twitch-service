@@ -13,6 +13,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import io.github.opendonationassistant.events.widget.Widget;
+import io.github.opendonationassistant.events.widget.Widget.WidgetConfig;
+import io.github.opendonationassistant.events.widget.Widget.WidgetProperty;
+import io.github.opendonationassistant.events.widget.WidgetChangedEvent;
 import io.github.opendonationassistant.integration.media.MediaRPC;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.CustomReward;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.DataWrapper;
@@ -214,16 +218,17 @@ public class ConfigListenerTest {
   @Test
   public void ignoresNonMediaWidgetUpdates() throws IOException {
     listener.handle(
-      new ConfigListener.WidgetChangedEvent(
+      new WidgetChangedEvent(
         "updated",
-        new ConfigListener.Widget(
+        new Widget(
           "w-1",
           "donationgoal",
           1,
           "Goal",
           true,
           "rec",
-          new ConfigListener.WidgetConfig(List.of())
+          false,
+          new WidgetConfig(List.of())
         ),
         "config",
         null
@@ -236,16 +241,17 @@ public class ConfigListenerTest {
   @Test
   public void ignoresCreatedWidgets() throws IOException {
     listener.handle(
-      new ConfigListener.WidgetChangedEvent(
+      new WidgetChangedEvent(
         "created",
-        new ConfigListener.Widget(
+        new Widget(
           "w-1",
           "media",
           1,
           "Media",
           true,
           "rec",
-          new ConfigListener.WidgetConfig(mediaProperties(RULE))
+          false,
+          new WidgetConfig(mediaProperties(RULE))
         ),
         "config",
         null
@@ -313,29 +319,30 @@ public class ConfigListenerTest {
     );
   }
 
-  private static ConfigListener.WidgetChangedEvent event(
-    List<ConfigListener.WidgetProperty> properties
+  private static WidgetChangedEvent event(
+    List<WidgetProperty> properties
   ) {
-    return new ConfigListener.WidgetChangedEvent(
+    return new WidgetChangedEvent(
       "updated",
-      new ConfigListener.Widget(
+      new Widget(
         "w-1",
         "media",
         1,
         "Media",
         true,
         "rec",
-        new ConfigListener.WidgetConfig(properties)
+        false,
+        new WidgetConfig(properties)
       ),
       "config",
       null
     );
   }
 
-  private static List<ConfigListener.WidgetProperty> mediaProperties(
+  private static List<WidgetProperty> mediaProperties(
     @Nullable RewardAccessRuleData rule
   ) {
-    var properties = new ArrayList<ConfigListener.WidgetProperty>();
+    var properties = new ArrayList<WidgetProperty>();
     properties.add(property("twitchPointsRequestsEnabled", true));
     properties.add(property("music-twitch-request-title", "Song"));
     properties.add(property("music-twitch-request-cost", 100));
@@ -359,11 +366,11 @@ public class ConfigListenerTest {
     return properties;
   }
 
-  private static ConfigListener.WidgetProperty property(
+  private static WidgetProperty property(
     String name,
     Object value
   ) {
-    return new ConfigListener.WidgetProperty(name, name, "STRING", value);
+    return new WidgetProperty(name, name, "STRING", value);
   }
 
   private TwitchRewardData captureSavedReward() {

@@ -2,22 +2,23 @@ package io.github.opendonationassistant.twitch.listener.handler;
 
 import io.github.opendonationassistant.commons.logging.ODALogger;
 import io.github.opendonationassistant.events.AbstractMessageHandler;
+import io.github.opendonationassistant.events.twitch.TwitchCommand;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.SendChatMessageRequest;
 import io.github.opendonationassistant.integration.twitch.TwitchClient;
 import io.github.opendonationassistant.twitch.repository.TwitchAccountRepository;
 import io.micronaut.serde.ObjectMapper;
-import io.micronaut.serde.annotation.Serdeable;
+import io.micronaut.validation.Validated;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import jakarta.validation.Valid;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
 @Singleton
+@Validated
 public class SendChatMessageHandler
-  extends AbstractMessageHandler<
-    SendChatMessageHandler.SendTwitchMessageCommand
-  > {
+  extends AbstractMessageHandler<TwitchCommand.SendTwitchMessageCommand> {
 
   private final ODALogger log = new ODALogger(this);
   private final TwitchClient twitch;
@@ -35,7 +36,7 @@ public class SendChatMessageHandler
   }
 
   @Override
-  public void handle(SendTwitchMessageCommand message) {
+  public void handle(@Valid TwitchCommand.SendTwitchMessageCommand message) {
     final var account = repository.findByRefreshTokenId(
       message.senderRefreshTokenId()
     );
@@ -90,12 +91,4 @@ public class SendChatMessageHandler
       );
     }
   }
-
-  @Serdeable
-  public static record SendTwitchMessageCommand(
-    String recipientId,
-    String senderRefreshTokenId,
-    String recipientTwitchId,
-    String message
-  ) {}
 }

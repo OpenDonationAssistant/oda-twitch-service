@@ -1,7 +1,7 @@
 package io.github.opendonationassistant.twitch.webhook;
 
 import io.github.opendonationassistant.events.twitch.TwitchFacade;
-import io.micronaut.serde.annotation.Serdeable;
+import io.github.opendonationassistant.events.twitch.events.TwitchChannelRaidEvent;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.util.concurrent.CompletableFuture;
@@ -33,13 +33,4 @@ public class ChannelRaidHandler implements TwitchEventHandler {
       )
     );
   }
-
-  @Serdeable
-  public record TwitchChannelRaidEvent(
-    String id,
-    String recipientId,
-    String fromChannelId,
-    String fromChannelName,
-    Integer viewerCount
-  ) {}
 }

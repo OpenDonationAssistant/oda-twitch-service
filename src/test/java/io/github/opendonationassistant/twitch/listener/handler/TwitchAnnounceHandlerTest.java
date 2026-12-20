@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.github.opendonationassistant.events.twitch.TwitchCommand;
 import io.github.opendonationassistant.integration.twitch.TwitchClient;
 import io.micronaut.serde.ObjectMapper;
 import java.io.IOException;
@@ -37,7 +38,7 @@ public class TwitchAnnounceHandlerTest {
   @Test
   public void sendsAnnouncementWithColor() throws IOException {
     handler.handle(
-      new TwitchAnnounceHandler.TwitchAnnounceCommand(
+      new TwitchCommand.TwitchAnnounceCommand(
         "rec",
         "rt-1",
         "tw-1",
@@ -54,7 +55,7 @@ public class TwitchAnnounceHandlerTest {
   @Test
   public void sendsAnnouncementWithoutColor() throws IOException {
     handler.handle(
-      new TwitchAnnounceHandler.TwitchAnnounceCommand(
+      new TwitchCommand.TwitchAnnounceCommand(
         "rec",
         "rt-1",
         "tw-1",

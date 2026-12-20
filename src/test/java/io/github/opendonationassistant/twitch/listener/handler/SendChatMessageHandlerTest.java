@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import io.github.opendonationassistant.events.twitch.TwitchCommand;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.DataWrapper;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.SendChatMessageRequest;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.SendChatMessageResponse;
@@ -41,8 +42,8 @@ public class SendChatMessageHandlerTest {
     repository
   );
 
-  private static SendChatMessageHandler.SendTwitchMessageCommand command() {
-    return new SendChatMessageHandler.SendTwitchMessageCommand(
+  private static TwitchCommand.SendTwitchMessageCommand command() {
+    return new TwitchCommand.SendTwitchMessageCommand(
       "rec",
       "rt-1",
       "tw-recipient",

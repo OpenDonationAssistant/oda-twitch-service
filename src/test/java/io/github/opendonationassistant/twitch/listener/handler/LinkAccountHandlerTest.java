@@ -8,8 +8,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.github.opendonationassistant.events.twitch.TwitchCommand;
 import io.github.opendonationassistant.events.twitch.TwitchFacade;
-import io.github.opendonationassistant.twitch.events.NewTwitchToken;
+import io.github.opendonationassistant.events.twitch.events.NewTwitchToken;
 import io.github.opendonationassistant.twitch.repository.TwitchAccountRepository;
 import io.micronaut.serde.ObjectMapper;
 import java.io.IOException;
@@ -38,8 +39,8 @@ public class LinkAccountHandlerTest {
     );
   }
 
-  private static LinkAccountHandler.LinkTwitchAccount command() {
-    return new LinkAccountHandler.LinkTwitchAccount(
+  private static TwitchCommand.LinkTwitchAccount command() {
+    return new TwitchCommand.LinkTwitchAccount(
       "rec",
       "tw-1",
       "login",

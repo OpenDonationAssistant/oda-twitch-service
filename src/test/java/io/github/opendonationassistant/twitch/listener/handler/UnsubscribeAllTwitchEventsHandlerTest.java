@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import io.github.opendonationassistant.events.twitch.TwitchCommand;
 import io.github.opendonationassistant.integration.twitch.TwitchClient;
 import io.github.opendonationassistant.twitch.repository.TwitchWebhook;
 import io.github.opendonationassistant.twitch.repository.TwitchWebhookRepository;
@@ -37,8 +38,8 @@ public class UnsubscribeAllTwitchEventsHandlerTest {
     );
   }
 
-  private static UnsubscribeAllTwitchEventsHandler.UnsubscribeAllTwitchEventsCommand command() {
-    return new UnsubscribeAllTwitchEventsHandler.UnsubscribeAllTwitchEventsCommand(
+  private static TwitchCommand.UnsubscribeAllTwitchEventsCommand command() {
+    return new TwitchCommand.UnsubscribeAllTwitchEventsCommand(
       "rec",
       "rt"
     );

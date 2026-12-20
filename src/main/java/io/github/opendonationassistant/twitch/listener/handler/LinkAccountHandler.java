@@ -1,17 +1,20 @@
 package io.github.opendonationassistant.twitch.listener.handler;
 
 import io.github.opendonationassistant.events.AbstractMessageHandler;
+import io.github.opendonationassistant.events.twitch.TwitchCommand;
 import io.github.opendonationassistant.events.twitch.TwitchFacade;
-import io.github.opendonationassistant.twitch.events.NewTwitchToken;
+import io.github.opendonationassistant.events.twitch.events.NewTwitchToken;
 import io.github.opendonationassistant.twitch.repository.TwitchAccountRepository;
 import io.micronaut.serde.ObjectMapper;
-import io.micronaut.serde.annotation.Serdeable;
+import io.micronaut.validation.Validated;
 import jakarta.inject.Singleton;
+import jakarta.validation.Valid;
 import java.io.IOException;
 
 @Singleton
+@Validated
 public class LinkAccountHandler
-  extends AbstractMessageHandler<LinkAccountHandler.LinkTwitchAccount> {
+  extends AbstractMessageHandler<TwitchCommand.LinkTwitchAccount> {
 
   private final TwitchAccountRepository repository;
   private final TwitchFacade facade;
@@ -27,7 +30,8 @@ public class LinkAccountHandler
   }
 
   @Override
-  public void handle(LinkTwitchAccount command) throws IOException {
+  public void handle(@Valid TwitchCommand.LinkTwitchAccount command)
+    throws IOException {
     repository.create(
       command.recipientId(),
       command.twitchId(),
@@ -45,12 +49,4 @@ public class LinkAccountHandler
       )
       .join();
   }
-
-  @Serdeable
-  public static record LinkTwitchAccount(
-    String recipientId,
-    String twitchId,
-    String twitchLogin,
-    String refreshTokenId
-  ) {}
 }

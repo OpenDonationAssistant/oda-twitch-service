@@ -13,6 +13,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import io.github.opendonationassistant.events.media.MediaRPC.AddMediaRequest;
+import io.github.opendonationassistant.events.media.MediaRPC.AddMediaResponse;
 import io.github.opendonationassistant.integration.media.MediaRPC;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.DataWrapper;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.RoleMember;
@@ -58,7 +60,7 @@ public class ChannelPointsRedemptionHandlerTest {
     when(account.twitchId()).thenReturn("b-1");
     when(mediaRPC.add(any())).thenReturn(
       CompletableFuture.completedFuture(
-        new MediaRPC.AddMediaResponse("media-1", "ok")
+        new AddMediaResponse("media-1", "ok")
       )
     );
     when(chat.send(any())).thenReturn(
@@ -355,7 +357,7 @@ public class ChannelPointsRedemptionHandlerTest {
     handler.handle(context(event("r-1", "song.mp3", "bob"))).join();
 
     verify(mediaRPC).add(
-      new MediaRPC.AddMediaRequest(
+      new AddMediaRequest(
         mediaIdOf("message-1"),
         "song.mp3",
         "bob",

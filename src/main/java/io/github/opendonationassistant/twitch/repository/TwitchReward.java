@@ -1,6 +1,8 @@
 package io.github.opendonationassistant.twitch.repository;
 
 import io.github.opendonationassistant.commons.logging.ODALogger;
+import io.github.opendonationassistant.events.media.MediaRPC.AddMediaRequest;
+import io.github.opendonationassistant.events.media.MediaRPC.AddMediaResponse;
 import io.github.opendonationassistant.integration.media.MediaRPC;
 import io.github.opendonationassistant.integration.twitch.TwitchClient;
 import java.util.Map;
@@ -91,14 +93,14 @@ public class TwitchReward {
     String url,
     String requester
   ) {
-    final MediaRPC.AddMediaRequest request = new MediaRPC.AddMediaRequest(
+    final AddMediaRequest request = new AddMediaRequest(
       mediaId,
       url,
       requester,
       data.recipientId(),
       "twitch"
     );
-    final CompletableFuture<MediaRPC.AddMediaResponse> response;
+    final CompletableFuture<AddMediaResponse> response;
     try {
       response = mediaRPC.add(request);
     } catch (RuntimeException e) {

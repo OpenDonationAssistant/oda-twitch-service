@@ -1,22 +1,25 @@
 package io.github.opendonationassistant.twitch.listener.handler;
 
 import io.github.opendonationassistant.events.AbstractMessageHandler;
+import io.github.opendonationassistant.events.twitch.TwitchCommand;
 import io.github.opendonationassistant.integration.twitch.TwitchClient;
 import io.github.opendonationassistant.twitch.repository.TwitchWebhook;
 import io.github.opendonationassistant.twitch.repository.TwitchWebhookRepository;
 import io.micronaut.serde.ObjectMapper;
-import io.micronaut.serde.annotation.Serdeable;
+import io.micronaut.validation.Validated;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import jakarta.validation.Valid;
 import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import org.jspecify.annotations.Nullable;
 
 @Singleton
+@Validated
 public class UnsubscribeAllTwitchEventsHandler
   extends AbstractMessageHandler<
-    UnsubscribeAllTwitchEventsHandler.UnsubscribeAllTwitchEventsCommand
+    TwitchCommand.UnsubscribeAllTwitchEventsCommand
   > {
 
   private final TwitchClient twitch;
@@ -34,8 +37,9 @@ public class UnsubscribeAllTwitchEventsHandler
   }
 
   @Override
-  public void handle(UnsubscribeAllTwitchEventsCommand message)
-    throws IOException {
+  public void handle(
+    @Valid TwitchCommand.UnsubscribeAllTwitchEventsCommand message
+  ) throws IOException {
     webhookRepository
       .findByRecipientIdAndRefreshTokenId(
         message.recipientId(),
@@ -60,12 +64,6 @@ public class UnsubscribeAllTwitchEventsHandler
         );
       });
   }
-
-  @Serdeable
-  public static record UnsubscribeAllTwitchEventsCommand(
-    String recipientId,
-    String refreshTokenId
-  ) {}
 
   @Nullable
   private static final String ANY_STATUS = null;

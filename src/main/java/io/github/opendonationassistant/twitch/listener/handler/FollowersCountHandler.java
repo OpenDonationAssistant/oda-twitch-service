@@ -1,11 +1,13 @@
 package io.github.opendonationassistant.twitch.listener.handler;
 
 import io.github.opendonationassistant.commons.logging.ODALogger;
+import io.github.opendonationassistant.events.twitch.TwitchFollowersRPC;
 import io.github.opendonationassistant.integration.twitch.TwitchClient;
 import io.micronaut.rabbitmq.annotation.Queue;
 import io.micronaut.rabbitmq.annotation.RabbitListener;
-import io.micronaut.serde.annotation.Serdeable;
+import io.micronaut.validation.Validated;
 import jakarta.inject.Inject;
+import jakarta.validation.Valid;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
@@ -26,7 +28,10 @@ public class FollowersCountHandler {
   }
 
   @Queue(QUEUE_NAME)
-  public FollowersCountResponse handle(FollowersCountRequest request) {
+  @Validated
+  public TwitchFollowersRPC.FollowersCountResponse handle(
+    @Valid TwitchFollowersRPC.FollowersCountRequest request
+  ) {
     try {
       var count = twitch
         .getFollowersCount(
@@ -35,7 +40,7 @@ public class FollowersCountHandler {
           request.broadcasterId()
         )
         .join();
-      return new FollowersCountResponse(count, "");
+      return new TwitchFollowersRPC.FollowersCountResponse(count, "");
     } catch (Exception e) {
       var errorMessage = deepestMessage(e);
       log.error(
@@ -50,7 +55,10 @@ public class FollowersCountHandler {
         ),
         e
       );
-      return new FollowersCountResponse(null, errorMessage);
+      return new TwitchFollowersRPC.FollowersCountResponse(
+        null,
+        errorMessage
+      );
     }
   }
 
@@ -66,17 +74,4 @@ public class FollowersCountHandler {
     }
     return message == null ? "" : message;
   }
-
-  @Serdeable
-  public static record FollowersCountRequest(
-    String recipientId,
-    String refreshTokenId,
-    String broadcasterId
-  ) {}
-
-  @Serdeable
-  public static record FollowersCountResponse(
-    @Nullable Integer followers,
-    String message
-  ) {}
 }

@@ -3,6 +3,7 @@ package io.github.opendonationassistant.twitch.listener.handler;
 import com.fasterxml.uuid.Generators;
 import io.github.opendonationassistant.commons.logging.ODALogger;
 import io.github.opendonationassistant.events.AbstractMessageHandler;
+import io.github.opendonationassistant.events.twitch.TwitchCommand;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.SubscribeRequest;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.Transport;
@@ -11,9 +12,10 @@ import io.github.opendonationassistant.twitch.repository.TwitchWebhook;
 import io.github.opendonationassistant.twitch.repository.TwitchWebhookRepository;
 import io.micronaut.context.annotation.Value;
 import io.micronaut.serde.ObjectMapper;
-import io.micronaut.serde.annotation.Serdeable;
+import io.micronaut.validation.Validated;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import jakarta.validation.Valid;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -22,10 +24,9 @@ import java.util.Map;
 import java.util.Optional;
 
 @Singleton
+@Validated
 public class SubscribeEventsHandler
-  extends AbstractMessageHandler<
-    SubscribeEventsHandler.SubcribeTwitchEventsCommand
-  > {
+  extends AbstractMessageHandler<TwitchCommand.SubcribeTwitchEventsCommand> {
 
   private final ODALogger log = new ODALogger(this);
   private final TwitchApiClient apiClient;
@@ -47,7 +48,8 @@ public class SubscribeEventsHandler
   }
 
   @Override
-  public void handle(SubcribeTwitchEventsCommand command) throws IOException {
+  public void handle(@Valid TwitchCommand.SubcribeTwitchEventsCommand command)
+    throws IOException {
     var conditions = new HashMap<String, String>();
     conditions.put("broadcaster_user_id", command.twitchId());
     conditions.put("moderator_user_id", command.twitchId());
@@ -180,13 +182,4 @@ public class SubscribeEventsHandler
       default -> "1";
     };
   }
-
-  @Serdeable
-  public static record SubcribeTwitchEventsCommand(
-    String token,
-    String recipientId,
-    String twitchId,
-    String refreshTokenId,
-    String event
-  ) {}
 }

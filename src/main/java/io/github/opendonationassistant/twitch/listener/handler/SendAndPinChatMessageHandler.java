@@ -2,15 +2,17 @@ package io.github.opendonationassistant.twitch.listener.handler;
 
 import io.github.opendonationassistant.commons.logging.ODALogger;
 import io.github.opendonationassistant.events.AbstractMessageHandler;
+import io.github.opendonationassistant.events.twitch.TwitchCommand;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.DataWrapper;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.SendChatMessageRequest;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.SendChatMessageResponse;
 import io.github.opendonationassistant.integration.twitch.TwitchClient;
 import io.github.opendonationassistant.twitch.repository.TwitchAccountRepository;
 import io.micronaut.serde.ObjectMapper;
-import io.micronaut.serde.annotation.Serdeable;
+import io.micronaut.validation.Validated;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import jakarta.validation.Valid;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
@@ -18,10 +20,9 @@ import java.util.Objects;
 import java.util.Optional;
 
 @Singleton
+@Validated
 public class SendAndPinChatMessageHandler
-  extends AbstractMessageHandler<
-    SendAndPinChatMessageHandler.SendAndPinChatMessageCommand
-  > {
+  extends AbstractMessageHandler<TwitchCommand.SendAndPinChatMessageCommand> {
 
   private ODALogger log = new ODALogger(this);
   private final TwitchClient twitch;
@@ -39,7 +40,8 @@ public class SendAndPinChatMessageHandler
   }
 
   @Override
-  public void handle(SendAndPinChatMessageCommand message) throws IOException {
+  public void handle(@Valid TwitchCommand.SendAndPinChatMessageCommand message)
+    throws IOException {
     final var account = repository.findByRefreshTokenId(
       message.senderRefreshTokenId()
     );
@@ -138,12 +140,4 @@ public class SendAndPinChatMessageHandler
       );
     }
   }
-
-  @Serdeable
-  public static record SendAndPinChatMessageCommand(
-    String recipientId,
-    String senderRefreshTokenId,
-    String recipientTwitchId,
-    String message
-  ) {}
 }

@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import io.github.opendonationassistant.events.twitch.TwitchCommand;
 import io.github.opendonationassistant.integration.twitch.TwitchIdClient;
 import io.github.opendonationassistant.integration.twitch.TwitchIdClient.GetAccessRecordResponse;
 import io.github.opendonationassistant.rabbit.RabbitClient;
@@ -80,8 +81,8 @@ public class SubscribeAllEventsHandlerTest {
       );
   }
 
-  private static SubscribeAllEventsHandler.SubscribeAllTwitchEventsCommand command() {
-    return new SubscribeAllEventsHandler.SubscribeAllTwitchEventsCommand(
+  private static TwitchCommand.SubscribeAllTwitchEventsCommand command() {
+    return new TwitchCommand.SubscribeAllTwitchEventsCommand(
       "rec",
       "rt-1"
     );
@@ -95,7 +96,7 @@ public class SubscribeAllEventsHandlerTest {
     handler.handle(command());
 
     var captor = ArgumentCaptor.forClass(
-      SubscribeEventsHandler.SubcribeTwitchEventsCommand.class
+      TwitchCommand.SubcribeTwitchEventsCommand.class
     );
     verify(rabbit, times(SUPPORTED_EVENTS.size())).sendCommand(captor.capture());
     var commands = captor.getAllValues();
@@ -113,7 +114,7 @@ public class SubscribeAllEventsHandlerTest {
 
     var events = commands
       .stream()
-      .map(SubscribeEventsHandler.SubcribeTwitchEventsCommand::event)
+      .map(TwitchCommand.SubcribeTwitchEventsCommand::event)
       .collect(Collectors.toSet());
     assertEquals(SUPPORTED_EVENTS, events);
   }

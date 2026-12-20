@@ -1,17 +1,19 @@
 package io.github.opendonationassistant.twitch.listener.handler;
 
 import io.github.opendonationassistant.events.AbstractMessageHandler;
+import io.github.opendonationassistant.events.twitch.TwitchCommand;
 import io.github.opendonationassistant.integration.twitch.TwitchClient;
 import io.micronaut.serde.ObjectMapper;
-import io.micronaut.serde.annotation.Serdeable;
+import io.micronaut.validation.Validated;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import jakarta.validation.Valid;
 import java.io.IOException;
-import org.jspecify.annotations.Nullable;
 
 @Singleton
+@Validated
 public class TwitchAnnounceHandler
-  extends AbstractMessageHandler<TwitchAnnounceHandler.TwitchAnnounceCommand> {
+  extends AbstractMessageHandler<TwitchCommand.TwitchAnnounceCommand> {
 
   private final TwitchClient twitch;
 
@@ -22,7 +24,8 @@ public class TwitchAnnounceHandler
   }
 
   @Override
-  public void handle(TwitchAnnounceCommand message) throws IOException {
+  public void handle(@Valid TwitchCommand.TwitchAnnounceCommand message)
+    throws IOException {
     twitch
       .sendAnnouncement(
         message.recipientId(),
@@ -34,14 +37,4 @@ public class TwitchAnnounceHandler
       )
       .join();
   }
-
-  @Serdeable
-  public static record TwitchAnnounceCommand(
-    String recipientId,
-    String senderRefreshTokenId,
-    String recipientTwitchId,
-    String moderatorTwitchId,
-    String message,
-    @Nullable String color
-  ) {}
 }

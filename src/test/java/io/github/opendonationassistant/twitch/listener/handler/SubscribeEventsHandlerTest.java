@@ -10,6 +10,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.github.opendonationassistant.events.twitch.TwitchCommand;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.DataWrapper;
 import io.github.opendonationassistant.integration.twitch.TwitchApiClient.SubscribeRequest;
@@ -50,10 +51,10 @@ public class SubscribeEventsHandlerTest {
     );
   }
 
-  private static SubscribeEventsHandler.SubcribeTwitchEventsCommand subscribeCommand(
+  private static TwitchCommand.SubcribeTwitchEventsCommand subscribeCommand(
     String event
   ) {
-    return new SubscribeEventsHandler.SubcribeTwitchEventsCommand(
+    return new TwitchCommand.SubcribeTwitchEventsCommand(
       "tok",
       "rec",
       "tw",
